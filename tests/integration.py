@@ -14,6 +14,63 @@ known_issue = unittest.skipUnless(KNOWN_ISSUES, "known defect; set LUCE_TEST_KNO
 
 
 class OutputTests(unittest.TestCase):
+    def test_planetary_illumination_and_albedo_input(self):
+        parameters = """\
+ParType Positional
+NBodyOutput orbit.csv
+SnapshotTime 0.0000001
+MaximumTime 0.0000001
+NLambda 4
+NLatitude 4
+NLongitude 8
+FullOutput T
+PlanetaryIllumination {enabled}
+SystemName sample
+Number_Bodies 3
+--
+BodyName sun
+BodyType Star
+Mass 1
+Radius 1
+Position 0 0 0
+Velocity 0 0 0
+Luminosity 1
+EffectiveTemperature 5700
+--
+BodyName planet
+BodyType Planet
+Mass 0.000001
+Radius 0.1
+Position 1 0 0
+Velocity 0 1 0
+Albedo {albedo}
+--
+BodyName surface
+BodyType PlanetSurface
+Mass 0.000000001
+Radius 0.00001
+Position 1 0.02 0
+Velocity 0 1 0
+RotationPeriod 1
+Obliquity 0
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory)
+            outputs = []
+            for enabled in ("F", "T"):
+                (path / "input.params").write_text(parameters.format(enabled=enabled, albedo=0.3))
+                subprocess.run([str(EXECUTABLE), "input.params"], cwd=path,
+                               check=True, stdout=subprocess.DEVNULL)
+                lines = (path / "sample_surface_1.flux").read_text().splitlines()[1:]
+                outputs.append([float(line.split()[2]) for line in lines])
+            self.assertTrue(any(on > off + 0.01 for on, off in zip(outputs[1], outputs[0])))
+            for albedo in ("-0.1", "1.1"):
+                (path / "input.params").write_text(parameters.format(enabled="T", albedo=albedo))
+                result = subprocess.run([str(EXECUTABLE), "input.params"], cwd=path,
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Error in parameter Albedo", result.stdout)
+
     def test_invalid_orbit_centres_fail_before_output(self):
         parameters = """\
 ParType Orbital
@@ -182,37 +239,32 @@ class KnownScienceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run([str(KNOWN_SCIENCE), scenario], cwd=directory, check=True)
 
-    @known_issue
     def test_total_eclipse(self):
         self.run_scenario("total")
 
-    @known_issue
     def test_annular_eclipse(self):
         self.run_scenario("annular")
 
-    @known_issue
     def test_partial_eclipse(self):
         self.run_scenario("partial")
 
-    @known_issue
     def test_multiple_disjoint_eclipses(self):
         self.run_scenario("multiple")
 
-    @known_issue
     def test_blocker_behind_observer(self):
         self.run_scenario("behind")
 
-    @known_issue
     def test_planet_thermal_luminosity_units(self):
         self.run_scenario("thermal")
 
-    @known_issue
     def test_planet_reflected_illumination(self):
         self.run_scenario("planet-reflection")
 
-    @known_issue
     def test_planet_thermal_illumination(self):
         self.run_scenario("planet-thermal")
+
+    def test_planet_phase_scaling_and_occultations(self):
+        self.run_scenario("planet-physics")
 
 
 class KnownIntegrationTests(unittest.TestCase):

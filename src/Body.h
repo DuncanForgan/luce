@@ -153,6 +153,7 @@ public:
 	virtual double getEquilibriumTemperature(){return -1.0;}
 
 	virtual void setReflectiveLuminosity(double lum){}
+	virtual double getReflectiveLuminosity(){return 0.0;}
 
 	virtual void calcLuminosity(){};
 
@@ -186,7 +187,7 @@ public:
 	virtual void findSurfaceLocation(double &longitude, double &latitude){};
 	virtual void calcLongitudeOfNoon(Body* &star, int &istar){};
 
-	virtual void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt){};
+	virtual void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt, double luminosity = -1.0){};
 	virtual void calcIntegratedQuantities(double &dt){};
 
 

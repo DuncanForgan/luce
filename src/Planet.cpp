@@ -72,7 +72,7 @@ void Planet::calcLuminosity()
  *
  */
     
-    luminosity = 4.0*pi*getRadius()*getRadius()*AU*AU*sigma_SB*temperature*temperature*temperature*temperature/lsol;
+    luminosity = 4.0*pi*getRadius()*getRadius()*rsol*rsol*stefan*temperature*temperature*temperature*temperature/lsol;
 
     luminosity = luminosity + reflectiveLuminosity;
 

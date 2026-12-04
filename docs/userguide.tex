@@ -159,8 +159,32 @@ angular momentum has undefined elements; these are output as zero.
 
 \subsubsection{Planet Options}
 \begin{itemize}
-\item \texttt{Albedo} - Albedo of the Planet (for Planetary Illumination calculations)
+\item \texttt{Albedo} - Bond albedo of the Planet, between 0 and 1 (default 0), for Planetary Illumination calculations.
 \end{itemize}
+
+With \texttt{PlanetaryIllumination T}, each \texttt{Planet} illuminates
+each \texttt{PlanetSurface}. At every flux calculation, the incident fluxes
+from all stars are added, including eclipses at the planet. The planet is
+assumed to redistribute absorbed energy instantaneously over its entire
+surface and radiate as a blackbody: $\sigma T^4=(1-A)\sum_s F_s/4$.
+Thermal radiation is isotropic. There is no internal heat or thermal lag.
+
+Reflected light is modelled as Lambertian with Bond albedo $A$ and geometric
+albedo $2A/3$. For stellar luminosity $L_s$, planet radius $R$, star--planet
+distance $a_s$, and star--planet--observer angle $\alpha_s$, the reflected
+flux at observer distance $d$ is
+\[
+  \sum_s {L_s\over 4\pi d^2}{2A\over 3}
+  {R^2\over a_s^2}
+  {\sin\alpha_s+(\pi-\alpha_s)\cos\alpha_s\over\pi}.
+\]
+Distances in these expressions use the same units; parameter-file radii are
+in solar radii and positions in AU. Stellar and planetary occultations use
+uniform apparent discs, with angular-disc overlaps in the small-angle
+approximation. A stellar eclipse uniformly reduces that star's heating and
+reflected contribution; an occultation between the planet and observer
+uniformly reduces its total received light. Sources are treated as points for
+surface illumination, and planet-to-planet heating is neglected.
 
 \subsubsection{Star Options}
 

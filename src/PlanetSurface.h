@@ -65,7 +65,7 @@ public:
 	void findSurfaceLocation();
 	void calcLongitudeOfNoon(Body* &star, int &istar);
 
-	void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt);
+	void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt, double luminosity = -1.0);
 	void calcIntegratedQuantities(double &dt);
 
 	void writeFluxFile(int &snapshotNumber, int &nTime, double &time,string prefixString);
@@ -114,4 +114,3 @@ protected:
 };
 
 #endif /* PLANETSURFACE_H */
-

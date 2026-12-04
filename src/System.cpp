@@ -13,6 +13,59 @@
 #include <stdexcept>
 
 namespace {
+struct Disc {
+    double x, y, r;
+};
+
+double occultedArea(const vector<Disc> &discs)
+{
+    const double circle = 2.0 * acos(-1.0);
+    double area = 0.0;
+    for (size_t i = 0; i < discs.size(); ++i)
+    {
+        const Disc &a = discs[i];
+        vector<double> angles;
+        angles.push_back(0.0);
+        angles.push_back(circle);
+        for (size_t j = 0; j < discs.size(); ++j)
+        {
+            if (i == j) continue;
+            const Disc &b = discs[j];
+            double dx = b.x - a.x, dy = b.y - a.y;
+            double d = hypot(dx, dy);
+            if (d == 0.0 || d >= a.r + b.r || d <= fabs(a.r - b.r)) continue;
+            double mid = atan2(dy, dx);
+            double offset = acos(max(-1.0, min(1.0, (a.r*a.r + d*d - b.r*b.r)/(2.0*a.r*d))));
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                double angle = fmod(mid + sign * offset + circle, circle);
+                if (angle < 0.0) angle += circle;
+                angles.push_back(angle);
+            }
+        }
+        sort(angles.begin(), angles.end());
+        for (size_t k = 1; k < angles.size(); ++k)
+        {
+            double lo = angles[k-1], hi = angles[k], mid = (lo + hi) / 2.0;
+            double x = a.x + a.r*cos(mid), y = a.y + a.r*sin(mid);
+            bool insideSource = hypot(x - discs[0].x, y - discs[0].y) <= discs[0].r;
+            bool insideBlocker = false;
+            for (size_t j = 1; j < discs.size(); ++j)
+            {
+                if (j == i) continue;
+                double d = hypot(x - discs[j].x, y - discs[j].y);
+                if (d < discs[j].r || (d == discs[j].r && j < i &&
+                    discs[j].x == a.x && discs[j].y == a.y && discs[j].r == a.r))
+                    insideBlocker = true;
+            }
+            if ((i == 0 && insideBlocker) || (i != 0 && insideSource && !insideBlocker))
+                area += 0.5 * (a.r*a.r*(hi-lo) + a.r*a.x*(sin(hi)-sin(lo))
+                               + a.r*a.y*(cos(lo)-cos(hi)));
+        }
+    }
+    return max(0.0, min(1.0, area / (acos(-1.0)*discs[0].r*discs[0].r)));
+}
+
 vector<int> orbitOrder(const vector<int> &centre, int count)
 {
     if (centre.size() != static_cast<size_t>(count))
@@ -726,110 +779,42 @@ void System::calcInitialProperties()
 
 vector<double> System::checkForEclipses(int bodyIndex)
 {
-    /* Author: dh4gan
-     This method looks from the position of the body given by bodyindex
-     and checks whether any other bodies are obscured from view
-     It does this by looking at impact parameters from the relative
-     vector of a given body and bodyindex.  Any body which has an
-     impact parameter smaller than its radius, and is in front of
-     the given body, obscures it.
-
-     The method returns a vector of doubles, describing what fraction of the star is eclipsed [0,1]
-     */
-
-	vector<double> eclipsefrac(bodyCount,0.0);
-	Vector3D vector_i, vector_j;
-	double mag_i, mag_j, idotj, b;
-	double rad_i, rad_j, rad_i2, rad_j2;
-	double angle1,angle2, area_i, area_j;
-
-	for(int i=0; i<bodyCount; i++)
-	{
-
-		// Body cannot eclipse itself
-		if(i==bodyIndex)
-		{
-			eclipsefrac[i]=0.0;
-			continue;
-		}
-
-		//calculate relative vector between i and bodyindex
-
-		vector_i = getBody(bodyIndex)->getPosition().relativeVector(getBody(i)->getPosition());
-		mag_i = vector_i.magVector();
-
-		// Get Radius of body i
-
-		rad_i = getBody(i)->getRadius();
-
-		// Now loop over other bodies to get impact parameters
-
-		for (int j=0; j <bodyCount; j++)
-		{
-			// Skip for bodies i and bodyIndex
-
-			if(j==i or j==bodyIndex)
-			{
-				continue;
-			}
-
-			// Calculate relative vector between body j and bodyIndex
-
-			vector_j = getBody(bodyIndex)->getPosition().relativeVector(getBody(j)->getPosition());
-			mag_j = vector_j.magVector();
-
-			// Get Radius of body j
-
-			rad_j = getBody(j)->getRadius();
-
-			// impact parameter = mag(vector_j)sin alpha = mag(vector_j)*sqrt(1-(vector_i.vector_j)^2)
-
-			if(mag_i*mag_j >0.0 and mag_i>mag_j)
-			{
-				idotj = vector_i.dotProduct(vector_j)/(mag_i*mag_j);
-				b = mag_j*sqrt(1.0-idotj*idotj);
-
-
-				// If impact parameter less than radius, and i further away than j, eclipse of i!
-				// Calculate area covered during eclipse
-				// (sum of two circular segment areas, one for each circle)
-
-				if(b < (rad_i+rad_j) and idotj < 0.0)
-				{
-
-				    //b = b/rad_i;
-				    //rad_i = 1.0;
-				    //rad_j = rad_j/rad_i;
-
-
-					rad_i2 = rad_i*rad_i;
-					rad_j2 = rad_j*rad_j;
-					angle1 = 2.0*safeAcos((rad_i2 + b*b -rad_j2)/(2.0*b*rad_i));
-					angle2 = 2.0*safeAcos((rad_j2 + b*b -rad_i2)/(2.0*b*rad_j));
-
-					area_i = 0.5*rad_i2*(angle1 - sin(angle1));
-					area_j = 0.5*rad_j2*(angle2 - sin(angle2));
-
-					eclipsefrac[i] = (area_i+area_j)/(pi*rad_i2);
-
-
-					if(eclipsefrac[i]>1.0) {eclipsefrac[i] = 1.0;}
-					if(eclipsefrac[i]<0.0) {eclipsefrac[i] = 0.0;}
-
-				}
-			}
-			else
-			{
-				continue;
-			}
-
-		}// End loop over j to get impact parameters
-
-	} //End loop over i to test eclipses
-
-
-	return eclipsefrac;
-
+    vector<double> eclipsefrac(bodyCount, 0.0);
+    Vector3D observer = bodies[bodyIndex]->getPosition();
+    for (int i = 0; i < bodyCount; ++i)
+    {
+        if (i == bodyIndex) continue;
+        Vector3D source = bodies[i]->getPosition().subtractVector(observer);
+        double distance = source.magVector();
+        double radius = bodies[i]->getRadius() * solradToAU;
+        if (distance <= 0.0 || radius <= 0.0) continue;
+        Vector3D axis = source.scaleVector(1.0 / distance);
+        Vector3D reference = fabs(axis.elements[2]) < 0.9 ? Vector3D(0, 0, 1) : Vector3D(0, 1, 0);
+        Vector3D xaxis = reference.crossProduct(axis).unitVector();
+        Vector3D yaxis = axis.crossProduct(xaxis);
+        vector<Disc> discs;
+        discs.push_back(Disc{0.0, 0.0, asin(min(1.0, radius / distance))});
+        for (int j = 0; j < bodyCount; ++j)
+        {
+            if (j == i || j == bodyIndex) continue;
+            Vector3D blocker = bodies[j]->getPosition().subtractVector(observer);
+            double d = blocker.magVector();
+            double r = bodies[j]->getRadius() * solradToAU;
+            if (d <= 0.0 || d >= distance || r <= 0.0) continue;
+            Vector3D direction = blocker.scaleVector(1.0 / d);
+            double cosine = max(-1.0, min(1.0, axis.dotProduct(direction)));
+            double separation = acos(cosine);
+            double apparentRadius = asin(min(1.0, r / d));
+            if (separation >= discs[0].r + apparentRadius) continue;
+            double x = direction.dotProduct(xaxis), y = direction.dotProduct(yaxis);
+            double transverse = hypot(x, y);
+            discs.push_back(Disc{transverse > 0.0 ? separation*x/transverse : 0.0,
+                                 transverse > 0.0 ? separation*y/transverse : 0.0,
+                                 apparentRadius});
+        }
+        if (discs.size() > 1) eclipsefrac[i] = occultedArea(discs);
+    }
+    return eclipsefrac;
 }
 
 
@@ -1011,6 +996,7 @@ void System::calcPlanetaryEquilibriumTemperatures()
 	    albedo = bodies[j]->getAlbedo();
 	    temp = 0.0;
 	    lum = 0.0;
+	    vector<double> eclipsefrac = checkForEclipses(j);
 
 	    for (int i=0; i<bodyCount; i++)
 		{
@@ -1019,12 +1005,14 @@ void System::calcPlanetaryEquilibriumTemperatures()
 
 		    // Calculate separation between each star and planet
 		    sep = bodies[j]->getPosition().subtractVector(bodies[i]->getPosition()).magVector();
+		    if (sep <= 0.0) continue;
+		    double visibleLuminosity = bodies[i]->getLuminosity() * (1.0 - eclipsefrac[i]);
 
 		    // Add contribution to equilibrium temperature
-		    temp = temp+ bodies[i]->getLuminosity()*lsol*(1.0-albedo)/(16.0*pi*sigma_SB*sep*sep*AU*AU);
+		    temp = temp + visibleLuminosity*lsol*(1.0-albedo)/(16.0*pi*stefan*sep*sep*AU*AU);
 
 		    //Calculate reflected starlight
-		    lum = lum + bodies[i]->getLuminosity()*rad*rad*albedo/(sep*sep);
+		    lum = lum + visibleLuminosity*rad*rad*albedo/(4.0*sep*sep);
 
 		    }
 		}
@@ -1089,6 +1077,14 @@ void System::calc2DFlux(double &time, double &dt)
      */
     
     vector<double> eclipsefrac;
+    vector<vector<double> > planetEclipses(bodyCount);
+    if (planetaryIlluminationOn)
+    {
+        calcPlanetaryEquilibriumTemperatures();
+        for (int i = 0; i < bodyCount; ++i)
+            if (bodies[i]->getType() == "Planet")
+                planetEclipses[i] = checkForEclipses(i);
+    }
     
     for (int j=0; j<bodyCount; j++)
     {
@@ -1114,7 +1110,24 @@ void System::calc2DFlux(double &time, double &dt)
                 
                 if(bodies[i]->getType()=="Planet" && planetaryIlluminationOn)
                 {
-                    bodies[j]->calcFlux(i, bodies[i], eclipsefrac[i], time, dt);
+                    Vector3D toObserver = bodies[j]->getPosition().subtractVector(bodies[i]->getPosition());
+                    double observerDistance = toObserver.magVector();
+                    if (observerDistance <= 0.0) continue;
+                    double luminosity = bodies[i]->getLuminosity() - bodies[i]->getReflectiveLuminosity();
+                    double radius = bodies[i]->getRadius() * solradToAU;
+                    for (int s = 0; s < bodyCount; ++s)
+                    {
+                        if (bodies[s]->getType() != "Star") continue;
+                        Vector3D toStar = bodies[s]->getPosition().subtractVector(bodies[i]->getPosition());
+                        double distance = toStar.magVector();
+                        if (distance <= 0.0) continue;
+                        double cosine = max(-1.0, min(1.0, toStar.dotProduct(toObserver)/(distance*observerDistance)));
+                        double phase = acos(cosine);
+                        double phaseFunction = max(0.0, (sin(phase) + (acos(-1.0)-phase)*cosine)/acos(-1.0));
+                        luminosity += (2.0/3.0)*bodies[i]->getAlbedo()*bodies[s]->getLuminosity()
+                            * (1.0-planetEclipses[i][s])*radius*radius/(distance*distance)*phaseFunction;
+                    }
+                    bodies[j]->calcFlux(i, bodies[i], eclipsefrac[i], time, dt, luminosity);
                 }
                 
             }

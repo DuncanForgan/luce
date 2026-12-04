@@ -363,7 +363,7 @@ void PlanetSurface::writeIntegratedFile() {
 
 
 void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
-		double &time, double &dt) {
+		double &time, double &dt, double luminosity) {
 	/*
 	 * Written 1/12/14 by dh4gan
 	 * Calculates the flux received from one star over the entire surface
@@ -381,7 +381,7 @@ void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
 	pos = planetpos.relativeVector(starpos);
 	magpos = pos.magVector();
 	unitpos = pos.unitVector();
-	lstar = star->getLuminosity();
+	lstar = luminosity < 0.0 ? star->getLuminosity() : luminosity;
 
 	Vector3D decVector(unitpos.elements[0], unitpos.elements[1],
 			unitpos.elements[2]);

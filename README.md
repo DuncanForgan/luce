@@ -45,12 +45,12 @@ of a cosine illumination pattern. The output integration test checks a 4 by 8
 surface grid, multiple sources and surfaces, and a partial final snapshot.
 GitHub Actions runs the build and this test target on pushes and pull requests.
 
-Regression cases for known eclipse, planetary radiation, restart, and
+Regression cases for known restart and
 flux/darkness time-convergence defects are skipped by default. To run them
 while working on fixes, use `LUCE_TEST_KNOWN_ISSUES=1 make -C src test`;
 the target is expected to fail until those defects are fixed. Remove the
-individual `@known_issue` decorator as each regression is fixed. The radiation
-checks use energy conservation for a planet that isotropically reradiates
-intercepted light, the current Luce model. The restart check compares Cartesian
+individual `@known_issue` decorator as each regression is fixed. Planetary
+radiation checks cover energy balance, Lambertian reflection phases, scaling,
+multiple stars and eclipses. The restart check compares Cartesian
 states and accumulated surface output with an uninterrupted run, allowing for
 the precision of the text output.
