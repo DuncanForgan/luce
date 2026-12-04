@@ -303,6 +303,14 @@ void Body::calcOrbitFromVector(double G, double totmass)
     double magpos, nscalar;
 
     calcOrbitalAngularMomentum();
+    if (G * totmass <= 0.0 || position.magVector() == 0.0 || magOrbitalAngularMomentum == 0.0)
+    {
+        eccentricityVector = Vector3D();
+        eccentricity = semiMajorAxis = period = inclination = 0.0;
+        longitudeAscendingNode = argumentPeriapsis = longitudePeriapsis = 0.0;
+        trueAnomaly = meanAnomaly = eccentricAnomaly = 0.0;
+        return;
+    }
     calcEccentricity(G, totmass);
 
     // Calculate semi-major axis from |h| and |e|
@@ -443,7 +451,7 @@ void Body::calcOrbitFromVector(double G, Body* parentBody)
     changeFrame(framepos, framevel);
 
     // Calculate orbit around the body
-    calcOrbitFromVector(G, parentBody->getMass());
+    calcOrbitFromVector(G, parentBody->getMass() + mass);
 
     // Change back into previous frame
     framepos = framepos.scaleVector(-1.0);
@@ -493,7 +501,7 @@ void Body::calcEccentricAnomaly()
     fdashE = 1 - eccentricity * cos(Eold);
     tolerance = 1.0e30;
     ncalc = 0;
-    while (fabs(tolerance) > 1.0e-3 and ncalc < 100)
+    while (fabs(tolerance) > 1.0e-12 and ncalc < 100)
 	{
 
 	if (fdashE != 0.0)
@@ -565,7 +573,7 @@ void Body::calcVectorFromOrbit(double G, double totmass)
 
     /* Author:dh4gan 1/8/13
      *
-     * Calculates a Body's position and velocity, given its orbital elements (relative to CoM)
+     * Calculates position and velocity relative to the orbital focus
      * Uses separation and true anomaly to calculate position in frame coplanar with orbit
      * Then uses a series of rotations to give correct inclination and longitudes of periapsis and ascending nodes
      *
@@ -603,28 +611,28 @@ void Body::calcVectorFromOrbit(double G, double totmass)
     velocity.elements[2] = 0.0;
 
     /* 4. Begin rotations:
-     * Firstly, Rotation around z axis by -argumentPeriapsis */
+     * Firstly, Rotation around z axis by argumentPeriapsis */
 
     if(argumentPeriapsis!=0.0)
 	{
-    position.rotateZ(-1 * argumentPeriapsis);
-    velocity.rotateZ(-1 * argumentPeriapsis);
+    position.rotateZ(argumentPeriapsis);
+    velocity.rotateZ(argumentPeriapsis);
 	}
 
-    /* Secondly, Rotate around x by -inclination */
+    /* Secondly, Rotate around x by inclination */
 
     if(inclination !=0.0)
 	{
-    position.rotateX(-1 * inclination);
-    velocity.rotateX(-1 * inclination);
+    position.rotateX(inclination);
+    velocity.rotateX(inclination);
 	}
 
     /* Lastly, Rotate around z by longitudeAscendingNode */
 
     if(longitudeAscendingNode !=0.0)
 	{
-    position.rotateZ(-1 * longitudeAscendingNode);
-    velocity.rotateZ(-1 * longitudeAscendingNode);
+    position.rotateZ(longitudeAscendingNode);
+    velocity.rotateZ(longitudeAscendingNode);
 	}
 
     }
@@ -923,4 +931,3 @@ void Body::calcSnapCrackle(double G, vector<Body*> bodyarray,
 	} // End of loop
     // End of method
     }
-

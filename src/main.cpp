@@ -24,6 +24,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 using namespace std;
 
@@ -149,11 +150,18 @@ int main(int argc, char* argv[])
             orbitCentre.push_back(input.getIntVariable("OrbitCentre",i));
             
         }
-        nBodySystem.setHostBodies(orbitCentre);
-        
-        if(input.getStringVariable("ParType").compare("Orbital")==0 and input.getBoolVariable("Restart")==false)
+        try
         {
-            nBodySystem.setupOrbits(orbitCentre);
+            nBodySystem.setHostBodies(orbitCentre);
+            if(input.getStringVariable("ParType").compare("Orbital")==0 and input.getBoolVariable("Restart")==false)
+            {
+                nBodySystem.setupOrbits(orbitCentre);
+            }
+        }
+        catch (const invalid_argument &error)
+        {
+            cerr << "Invalid orbital configuration: " << error.what() << endl;
+            return 1;
         }
         
         // Calculate the system's initial properties

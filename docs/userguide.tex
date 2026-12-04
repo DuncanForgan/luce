@@ -127,8 +127,34 @@ For Orbital Files:
 \item{\texttt{LongAscend: (double)}} Longitude of the Ascending Node (radians)
 \item{\texttt{Periapsis: (double)}} Argument of Periapsis (radians)
 \item{\texttt{MeanAnomaly: (double)}} Mean Anomaly (radians)
-\item{\texttt{OrbitCentre: (integer)}} Where is the initial orbit focus? -1 = (0,0,0), 0=system centre of mass, 1,2,3... = Body 1,2,3 )
+\item{\texttt{OrbitCentre: (integer)}} Initial orbit focus: a negative value = origin, 0 = barycentre, 1,2,3... = Body 1,2,3... (in input order).
 \end{itemize}
+
+For a positive \texttt{OrbitCentre}, the elements describe the position and
+velocity of the body relative to the named host itself, with gravitational
+parameter $G(m_{\rm host}+m_{\rm body})$. Hosts may themselves orbit other
+hosts, in any input order; self references, missing hosts and cycles are errors.
+Siblings do not contribute to this two-body gravitational parameter.
+
+For \texttt{OrbitCentre 0}, the elements describe the barycentric orbit of
+the centre of mass of that body and all its descendants. For a binary of
+root systems with masses $m_1,m_2$, specify both barycentric semimajor axes
+($a_1/a_2=m_2/m_1$) and opposite orbital phases; each is converted with
+effective mass $m_{\rm other}^3/(m_1+m_2)^2$. More than two roots use the
+same point-mass approximation, not an exact multi-body Keplerian solution.
+The root states are translated to put their combined centre of mass and
+momentum at zero; inconsistent barycentric elements therefore change under
+this translation. Each host tree is translated as a whole to its root state,
+preserving all host-relative vectors.
+
+For a negative \texttt{OrbitCentre}, the elements describe the root tree's
+centre of mass relative to the initial origin, using the total mass outside
+that tree as the central mass. Before integration the whole system is
+translated to its centre-of-mass frame, so absolute origin-based coordinates
+may change; relative vectors do not. Output orbital elements are instantaneous
+osculating elements of each actual body, rather than of a root tree's centre
+of mass. A body with zero gravitational parameter, zero separation, or zero
+angular momentum has undefined elements; these are output as zero.
 
 
 \subsubsection{Planet Options}

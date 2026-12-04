@@ -10,6 +10,40 @@
 #include <iostream>
 #include <stdio.h>
 #include <algorithm>
+#include <stdexcept>
+
+namespace {
+vector<int> orbitOrder(const vector<int> &centre, int count)
+{
+    if (centre.size() != static_cast<size_t>(count))
+        throw invalid_argument("OrbitCentre must be specified for every body");
+    vector<int> state(count, 0), order;
+    for (int i = 0; i < count; ++i)
+    {
+        if (centre[i] > count || centre[i] == i + 1)
+            throw invalid_argument("Invalid OrbitCentre for body " + to_string(i + 1));
+    }
+    for (int i = 0; i < count; ++i)
+    {
+        vector<int> path;
+        int body = i;
+        while (body >= 0 && state[body] == 0)
+        {
+            state[body] = 1;
+            path.push_back(body);
+            body = centre[body] > 0 ? centre[body] - 1 : -1;
+        }
+        if (body >= 0 && state[body] == 1)
+            throw invalid_argument("OrbitCentre references contain a cycle");
+        for (vector<int>::reverse_iterator it = path.rbegin(); it != path.rend(); ++it)
+        {
+            state[*it] = 2;
+            order.push_back(*it);
+        }
+    }
+    return order;
+}
+}
 
 System::System()
     {
@@ -132,6 +166,12 @@ void System::setHostBodies(vector<int> orbitCentre)
      * Catalogue how much mass is orbiting each body
      */
 
+    orbitOrder(orbitCentre, bodyCount);
+    for (int i=0; i<bodyCount; i++)
+    {
+        bodies[i]->setHostBody(0);
+        bodies[i]->setHostMass(bodies[i]->getMass());
+    }
     for (int i=0; i<bodyCount; i++)
 	{
 	    if(orbitCentre[i]>0)
@@ -522,141 +562,85 @@ void System::calcNBodyTimestep(double dtmax)
 
 void System::setupOrbits(vector<int> orbitCentre)
     {
+    vector<int> order = orbitOrder(orbitCentre, bodyCount);
+    vector<int> root(bodyCount);
+    vector<double> subtreeMass(bodyCount);
+    vector<Vector3D> offsetPosition(bodyCount), offsetVelocity(bodyCount);
+    vector<Vector3D> rootPosition(bodyCount), rootVelocity(bodyCount);
+    vector<Vector3D> weightedPosition(bodyCount), weightedVelocity(bodyCount);
 
-    /*
-     * Written 22/1/14 by dh4gan
-     * Given a list of orbit centres (i=0: CoM; i>0: body, i<0: (0,0,0))
-     *
-     */
+    for (int i = 0; i < bodyCount; ++i)
+        subtreeMass[i] = bodies[i]->getMass();
+    for (vector<int>::reverse_iterator it = order.rbegin(); it != order.rend(); ++it)
+        if (orbitCentre[*it] > 0)
+            subtreeMass[orbitCentre[*it] - 1] += subtreeMass[*it];
 
-    vector <int> participants(bodyCount,0);
-    vector <int> hosts(bodyCount, 0);
+    double barycentricMass = 0.0;
+    for (int i = 0; i < bodyCount; ++i)
+        if (orbitCentre[i] == 0)
+            barycentricMass += subtreeMass[i];
 
-    Vector3D hostPosition,hostVelocity;
-    Vector3D hostCOM,hostvelCOM;
+    for (size_t i = 0; i < order.size(); ++i)
+    {
+        int b = order[i];
+        if (orbitCentre[b] > 0)
+        {
+            int host = orbitCentre[b] - 1;
+            root[b] = root[host];
+            bodies[b]->calcVectorFromOrbit(G, bodies[host]->getMass() + bodies[b]->getMass());
+            offsetPosition[b] = offsetPosition[host].addVector(bodies[b]->getPosition());
+            offsetVelocity[b] = offsetVelocity[host].addVector(bodies[b]->getVelocity());
+        }
+        else
+        {
+            root[b] = b;
+            double otherMass = orbitCentre[b] == 0 ? barycentricMass - subtreeMass[b] :
+                                                      totalMass - subtreeMass[b];
+            double effectiveMass = otherMass;
+            if (orbitCentre[b] == 0 && barycentricMass > 0.0)
+                effectiveMass = otherMass * otherMass * otherMass /
+                                (barycentricMass * barycentricMass);
+            bodies[b]->calcVectorFromOrbit(G, effectiveMass);
+            rootPosition[b] = bodies[b]->getPosition();
+            rootVelocity[b] = bodies[b]->getVelocity();
+        }
+        weightedPosition[root[b]] = weightedPosition[root[b]].addVector(
+            offsetPosition[b].scaleVector(bodies[b]->getMass()));
+        weightedVelocity[root[b]] = weightedVelocity[root[b]].addVector(
+            offsetVelocity[b].scaleVector(bodies[b]->getMass()));
+    }
 
-    // Firstly, set up desired objects around centre of mass
+    Vector3D baryPosition, baryVelocity;
+    for (int b = 0; b < bodyCount; ++b)
+        if (orbitCentre[b] == 0)
+        {
+            baryPosition = baryPosition.addVector(rootPosition[b].scaleVector(subtreeMass[b]));
+            baryVelocity = baryVelocity.addVector(rootVelocity[b].scaleVector(subtreeMass[b]));
+        }
+    if (barycentricMass > 0.0)
+    {
+        baryPosition = baryPosition.scaleVector(1.0 / barycentricMass);
+        baryVelocity = baryVelocity.scaleVector(1.0 / barycentricMass);
+    }
 
-    for (int b = 0; b < bodyCount; b++)
-	{
-	if (orbitCentre[b] == 0)
-	    {
-	    participants[b] = 1;
-
-	    // Set up their orbits
-	    bodies[b]->calcVectorFromOrbit(G,totalMass);
-	    }
-	if(orbitCentre[b]<0)
-	    {
-
-	    bodies[b]->calcVectorFromOrbit(G,totalMass-bodies[b]->getMass());
-	    }
-
-
-	}
-
-
-    // Transform them to COM Frame
-    transformToCOMFrame(participants);
-
-
-    // Set up bodies with specific hosts
-    // i) - place satellites in orbits assuming host is at the centre
-    // ii) - shift host so that CoM of host-satellite system follows original orbit specified for host
-
-
-    // r_host new =  1/m_host* (r_host*mtot - (sum_i(i/=host) m_i r_i))
-    // similar for v_host
-
-    // r_host new = r_host as mass of satellites goes to zero
-
-
-    // Define arrays to compute total mass of host systems and CoM of satellites
-    vector<double> totalMassAroundHost(bodyCount,0.0);
-    vector<Vector3D> xCOMroundHost(bodyCount);
-    vector<Vector3D> vCOMroundHost(bodyCount);
-
-    // i) Place satellites around host at centre
-
-    for (int b = 0; b < bodyCount; b++)
-	{
-        
-        // Identify hosts and compute total mass belonging to each host
-	if (orbitCentre[b] > 0)
-	    {
-
-	    int ihost = orbitCentre[b]-1;
-	    hosts[ihost]=1;  // Record host status for later
-
-		totalMassAroundHost[ihost] = totalMassAroundHost[ihost]+bodies[b]->getMass();
-
-	    }
-	}
-
-
-        // Add host mass to totals
-	for(int b=0; b< bodyCount; b++)
-
-	{
-	if(hosts[b]==1)
-
-	{totalMassAroundHost[b] = totalMassAroundHost[b] + bodies[b]->getMass();}
-	}
-
-
-    // Setup bodies in orbit around each host
-   for (int b=0; b<bodyCount; b++)
-
-	{
-
-	if(orbitCentre[b]>0)
-
-	{
-		int ihost = orbitCentre[b]-1;
-
-	    bodies[b]->calcVectorFromOrbit(G,
-		    totalMassAroundHost[ihost]);
-
-	    Vector3D framepos =
-		    bodies[ihost]->getPosition().scaleVector(-1.0);
-	    Vector3D framevel =
-		    bodies[ihost]->getVelocity().scaleVector(-1.0);
-	    bodies[b]->changeFrame(framepos, framevel);
-
-	    // Compute COM of host system (minus host contribution)
-	    xCOMroundHost[ihost] = xCOMroundHost[ihost].addVector(bodies[b]->getPosition().scaleVector(bodies[b]->getMass()));
-	    vCOMroundHost[ihost] = vCOMroundHost[ihost].addVector(bodies[b]->getVelocity().scaleVector(bodies[b]->getMass()));
-
-	    }
-
-	}
-
-    // Now ensure that each host system is setup such that the CoM of the system
-    // moves along the host's assigned orbit
-
-    // Do this by moving the host and altering its velocity as specified in above comments
-
-    for (int b=0; b<bodyCount; b++)
-
-      {
-
-	// If this body is a host, then alter its position and velocity
-	if (hosts[b]==1)
-	  {
-
-	    Vector3D newPosition = bodies[b]->getPosition().scaleVector(totalMassAroundHost[b]).subtractVector(xCOMroundHost[b]);
-	    newPosition = newPosition.scaleVector(1.0/bodies[b]->getMass());
-
-	    Vector3D newVelocity = bodies[b]->getVelocity().scaleVector(totalMassAroundHost[b]).subtractVector(vCOMroundHost[b]);
-	    	    newVelocity = newVelocity.scaleVector(1.0/bodies[b]->getMass());
-
-	    bodies[b]->setPosition(newPosition);
-	    bodies[b]->setVelocity(newVelocity);
-
-	  }
-      }
-
-
+    for (int b = 0; b < bodyCount; ++b)
+    {
+        int r = root[b];
+        Vector3D position = rootPosition[r].addVector(offsetPosition[b]);
+        Vector3D velocity = rootVelocity[r].addVector(offsetVelocity[b]);
+        if (subtreeMass[r] > 0.0)
+        {
+            position = position.subtractVector(weightedPosition[r].scaleVector(1.0 / subtreeMass[r]));
+            velocity = velocity.subtractVector(weightedVelocity[r].scaleVector(1.0 / subtreeMass[r]));
+        }
+        if (orbitCentre[r] == 0)
+        {
+            position = position.subtractVector(baryPosition);
+            velocity = velocity.subtractVector(baryVelocity);
+        }
+        bodies[b]->setPosition(position);
+        bodies[b]->setVelocity(velocity);
+    }
 }
 
 
@@ -1176,8 +1160,36 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
      */
     
     Vector3D position, velocity;
+    vector<int> order = orbitOrder(orbitCentre, bodyCount);
+    vector<double> subtreeMass(bodyCount);
+    vector<int> root(bodyCount);
+    for (int j = 0; j < bodyCount; ++j)
+        subtreeMass[j] = bodies[j]->getMass();
+    for (vector<int>::reverse_iterator it = order.rbegin(); it != order.rend(); ++it)
+        if (orbitCentre[*it] > 0)
+            subtreeMass[orbitCentre[*it] - 1] += subtreeMass[*it];
+    double barycentricMass = 0.0;
+    for (int j = 0; j < bodyCount; ++j)
+        if (orbitCentre[j] == 0)
+            barycentricMass += subtreeMass[j];
     // Transform to the Centre of Mass Frame
     transformToCOMFrame();
+    Vector3D baryPosition, baryVelocity;
+    for (size_t i = 0; i < order.size(); ++i)
+    {
+        int j = order[i];
+        root[j] = orbitCentre[j] > 0 ? root[orbitCentre[j] - 1] : j;
+        if (orbitCentre[root[j]] == 0)
+        {
+            baryPosition = baryPosition.addVector(bodies[j]->getPosition().scaleVector(bodies[j]->getMass()));
+            baryVelocity = baryVelocity.addVector(bodies[j]->getVelocity().scaleVector(bodies[j]->getMass()));
+        }
+    }
+    if (barycentricMass > 0.0)
+    {
+        baryPosition = baryPosition.scaleVector(1.0 / barycentricMass);
+        baryVelocity = baryVelocity.scaleVector(1.0 / barycentricMass);
+    }
     //transformToBodyFrame(0);
     
     for (int j = 0; j < bodyCount; j++)
@@ -1188,9 +1200,17 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
             bodies[j]->calcOrbitFromVector(G, bodies[orbitCentre[j]-1]);
         }
         
+        else if (orbitCentre[j] == 0 && barycentricMass > 0.0)
+        {
+            double otherMass = barycentricMass - subtreeMass[j];
+            bodies[j]->changeFrame(baryPosition, baryVelocity);
+            bodies[j]->calcOrbitFromVector(G, otherMass * otherMass * otherMass /
+                                              (barycentricMass * barycentricMass));
+            bodies[j]->changeFrame(baryPosition.scaleVector(-1.0), baryVelocity.scaleVector(-1.0));
+        }
         else
         {
-            bodies[j]->calcOrbitFromVector(G, totalMass);
+            bodies[j]->calcOrbitFromVector(G, totalMass - subtreeMass[j]);
         }
         
         position = bodies[j]->getPosition();
