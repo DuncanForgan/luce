@@ -96,6 +96,8 @@ public:
     int getIntVariable(const string &par, int &bodyIndex){return vectorIntVariables[par][bodyIndex];}
     double getDoubleVariable(const string &par){return doubleVariables[par];}
     double getDoubleVariable(const string &par, int &bodyIndex){return vectorDoubleVariables[par][bodyIndex];}
+    double getSurfaceFrameInclination(int index){return surfaceFrameInclination[index];}
+    double getSurfaceFrameAscendingNode(int index){return surfaceFrameAscendingNode[index];}
     
     bool getBoolVariable(const string &par){return boolVariables[par];}
     
@@ -135,6 +137,7 @@ private:
     std::map < string, vector<int> > vectorIntVariables;
     std::map < string, vector<double> > vectorDoubleVariables;
     std::map < string, vector<string> > vectorStringVariables;
+    vector<double> surfaceFrameInclination, surfaceFrameAscendingNode;
     
     // This map stores which map each variable lives in
     std::map< string, string > variableLocations;

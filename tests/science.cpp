@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
+#include <unistd.h>
 
 class TestSurface : public PlanetSurface {
 public:
@@ -17,6 +18,13 @@ public:
 
     TestSurface(parFile &input, int &index, double &G)
         : PlanetSurface(input, index, G) {}
+
+    TestSurface(string &name, double &mass, double &radius, double inclination,
+                double node, int &sources, int &latitudes, int &longitudes,
+                double &spin, double &tilt)
+        : PlanetSurface(name, mass, radius, 1.0, 0.0, inclination, 0.0,
+                        node, 0.0, 1.0, 2.0, sources, latitudes, longitudes,
+                        spin, tilt) {}
 
     double total(int longitude, int latitude) { return fluxtot[longitude][latitude]; }
     double sourceFlux(int source, int longitude, int latitude) { return flux[source][longitude][latitude]; }
@@ -145,15 +153,20 @@ static void surface_geometry()
     close_to("shifted solstice pole altitude", surface->elevation(0, 0, 0), -tilt, 1e-8);
     delete surface;
 
-    std::ofstream file("surface-geometry.params");
+    char directory[] = "/tmp/luce-surface-XXXXXX";
+    if (!mkdtemp(directory)) {
+        std::cerr << "could not create test directory" << std::endl;
+        std::exit(1);
+    }
+    string filename = string(directory) + "/surface.params";
+    string restartFilename = string(directory) + "/restart.nbody";
+    std::ofstream file(filename.c_str());
     file << "ParType Orbital\nNumber_Bodies 1\nNLatitude 4\nNLongitude 8\n--\nBodyName surface\n"
             "BodyType PlanetSurface\nMass 1\nRadius 0\nInclination 1.047197551\n"
             "LongAscend 1.570796327\nRotationPeriod 365.24\nObliquity 30\nWinterSolstice 90\n";
     file.close();
     parFile input;
-    string filename = "surface-geometry.params";
     input.readFile(filename);
-    std::remove(filename.c_str());
     int bodyIndex = 0;
     double G = 1.0;
     surface = new TestSurface(input, bodyIndex, G);
@@ -162,6 +175,33 @@ static void surface_geometry()
     surface->calcFlux(index, source, eclipse, time, dt);
     close_to("configured winter solstice", surface->elevation(0, 0, 0), -tilt, 1e-8);
     close_to("configured spin units", surface->getPSpin(), 1.0, 1e-12);
+    delete surface;
+
+    std::ofstream restart(restartFilename.c_str());
+    restart << "0.5 0 surface 1 0 0 0 0 0 0 0 1 0 0 0 0 0\n";
+    restart.close();
+    std::ofstream append(filename.c_str(), std::ios::app);
+    append << "Restart T\nNBodyOutput " << restartFilename << "\n";
+    append.close();
+    input.readFile(filename);
+    surface = new TestSurface(input, bodyIndex, G);
+    surface->setPosition(zero);
+    surface->calcFlux(index, source, eclipse, time, dt);
+    close_to("restart preserves surface frame", surface->elevation(0, 0, 0), -tilt, 1e-8);
+    delete surface;
+    std::remove(filename.c_str());
+    std::remove(restartFilename.c_str());
+    rmdir(directory);
+
+    surface = new TestSurface(surfaceName, mass, surfaceRadius, pi / 3, pi / 2,
+                              sources, latitudes, longitudes, spin, tilt);
+    Vector3D orbitalPosition = surface->getPosition();
+    close_to("orbital constructor node x", orbitalPosition.elements[0], 0.0, 1e-8);
+    close_to("orbital constructor node y", orbitalPosition.elements[1], 1.0, 1e-8);
+    surface->setPosition(zero);
+    first.setPosition(Vector3D(0, -1, 0));
+    surface->calcFlux(index, source, eclipse, time, dt);
+    close_to("orbital constructor frame", surface->elevation(0, 0, 0), -tilt, 1e-8);
     delete surface;
 }
 

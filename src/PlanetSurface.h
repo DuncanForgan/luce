@@ -21,7 +21,7 @@ public:
 			Vector3D &vel, int &nstar, int &nlat, int &nlong, double &spin,
 			double &obliq);
 	PlanetSurface(string &namestring, double &m, double &rad, double semimaj,
-			double ecc, double inc, double trueAnom, double longascend,
+			double ecc, double inc, double meanAnom, double longascend,
 			double argper, double G, double totalMass, int &nstar, int &nlat, int &nlong, double &spin,
 			double &obliq);
     

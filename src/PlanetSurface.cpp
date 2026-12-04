@@ -51,11 +51,11 @@ PlanetSurface::PlanetSurface(string &namestring, double &m,
 }
 
 PlanetSurface::PlanetSurface(string &namestring, double &m,
-		double &rad, double semimaj, double ecc, double inc, double trueAnom,
+		double &rad, double semimaj, double ecc, double inc, double meanAnom,
 		double longascend, double argper, double G, double totalMass,
 		int &nstar, int &nlat, int &nlong, double &spin, double &obliq) :
-		Body(namestring, m, rad, semimaj, ecc, inc, trueAnom,
-				longascend, argper, G, totalMass) {
+		Body(namestring, m, rad, semimaj, ecc, inc, longascend,
+				argper, meanAnom, G, totalMass) {
 
 	type = "PlanetSurface";
 	nStars = nstar;
@@ -87,8 +87,10 @@ Body(input,bodyIndex,G)
     Pspin = input.getDoubleVariable("RotationPeriod",bodyIndex)/yearInDays;
     obliquity = input.getDoubleVariable("Obliquity", bodyIndex);
     winterSolstice = input.getDoubleVariable("WinterSolstice", bodyIndex);
-    frameInclination = inclination;
-    frameAscendingNode = longitudeAscendingNode;
+    frameInclination = input.getStringVariable("ParType") == "Orbital" ?
+        input.getSurfaceFrameInclination(bodyIndex) : 0.0;
+    frameAscendingNode = input.getStringVariable("ParType") == "Orbital" ?
+        input.getSurfaceFrameAscendingNode(bodyIndex) : 0.0;
     fluxmax = 0.0;
     
     initialiseArrays();
