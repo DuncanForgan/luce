@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <iomanip>
 #include <string>
 
 class TestSurface : public PlanetSurface {
@@ -20,7 +21,7 @@ public:
 static bool near(const char *label, double actual, double expected, double tolerance)
 {
     if (!std::isfinite(actual) || std::fabs(actual - expected) > tolerance) {
-        std::cerr << label << ": expected " << expected << ", got " << actual << '\n';
+        std::cerr << std::setprecision(17) << label << ": expected " << expected << ", got " << actual << '\n';
         return false;
     }
     return true;
@@ -188,6 +189,23 @@ static bool clipped_overlap()
     return near("occluder order", reversed.checkForEclipses(0)[1], actual, 1e-12) && ok;
 }
 
+static bool internal_tangency()
+{
+    string observerName = "observer", sourceName = "source", blockerName = "blocker", name = "system";
+    double mass = 1.0, zeroRadius = 0.0, alpha = 0.001, beta = 0.00008;
+    double sourceRadius = 10 * std::sin(alpha) / solradToAU;
+    double blockerRadius = 5 * std::sin(beta) / solradToAU;
+    double separation = alpha - beta;
+    Vector3D origin(0, 0, 0), sourcePosition(10, 0, 0);
+    Vector3D blockerPosition(5 * std::cos(separation), 0, -5 * std::sin(separation));
+    Body observer(observerName, mass, zeroRadius, origin, origin);
+    Body source(sourceName, mass, sourceRadius, sourcePosition, origin);
+    Body blocker(blockerName, mass, blockerRadius, blockerPosition, origin);
+    vector<Body*> bodies{&observer, &source, &blocker};
+    System system(name, bodies);
+    return near("internally tangent occluder", system.checkForEclipses(0)[1], 0.0064, 1e-12);
+}
+
 static bool thermal()
 {
     string name = "planet";
@@ -244,6 +262,7 @@ int main(int argc, char **argv)
     if (scenario == "surface-eclipse") return surface_eclipse() ? 0 : 1;
     if (scenario == "angular-convergence") return angular_convergence() ? 0 : 1;
     if (scenario == "clipped-overlap") return clipped_overlap() ? 0 : 1;
+    if (scenario == "internal-tangency") return internal_tangency() ? 0 : 1;
     if (scenario == "thermal") return thermal() ? 0 : 1;
     if (scenario == "planet-reflection") return planetary_illumination(1.0) ? 0 : 1;
     if (scenario == "planet-thermal") return planetary_illumination(0.0) ? 0 : 1;

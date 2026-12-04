@@ -218,6 +218,9 @@ class KnownScienceTests(unittest.TestCase):
     def test_clipped_overlap_against_sampling(self):
         self.run_scenario("clipped-overlap")
 
+    def test_internal_tangency(self):
+        self.run_scenario("internal-tangency")
+
     @known_issue
     def test_planet_thermal_luminosity_units(self):
         self.run_scenario("thermal")

@@ -10,6 +10,7 @@
 #include <iostream>
 #include <stdio.h>
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 namespace {
@@ -36,9 +37,22 @@ double coveredDiscArea(const vector<EclipseDisc> &discs)
             if (i == j) continue;
             const EclipseDisc &b = discs[j];
             double d = discDistance(a, b);
+            double tolerance = 32.0 * numeric_limits<double>::epsilon()
+                * max(1.0, max(d, max(a.radius, b.radius)));
+            double centre = atan2(b.y - a.y, b.x - a.x);
+            if (d > 0.0 && (fabs(d - (a.radius + b.radius)) <= tolerance ||
+                            fabs(d - fabs(a.radius - b.radius)) <= tolerance))
+            {
+                double contact = centre;
+                if (d < a.radius + b.radius && a.radius < b.radius)
+                    contact += fullTurn / 2.0;
+                contact = fmod(contact + fullTurn, fullTurn);
+                if (contact < 0.0) contact += fullTurn;
+                angles.push_back(contact);
+                continue;
+            }
             if (d >= a.radius + b.radius || d <= fabs(a.radius - b.radius))
                 continue;
-            double centre = atan2(b.y - a.y, b.x - a.x);
             double offset = acos(max(-1.0, min(1.0,
                 (a.radius * a.radius + d * d - b.radius * b.radius) / (2.0 * a.radius * d))));
             for (int sign = -1; sign <= 1; sign += 2)
