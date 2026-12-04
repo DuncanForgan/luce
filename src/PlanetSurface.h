@@ -63,8 +63,6 @@ public:
 
 	void findSurfaceLocation(double &longitude, double &latitude);
 	void findSurfaceLocation();
-	void calcLongitudeOfNoon(Body* &star, int &istar);
-
 	void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt);
 	void calcIntegratedQuantities(double &dt);
 
@@ -91,10 +89,14 @@ protected:
 
 	double Pspin;
 	double obliquity;
+	double winterSolstice;
+	double frameInclination;
+	double frameAscendingNode;
 	double fluxmax;
 	Body* hostBody;
 
-	double noon[nStarMax];
+	void rotateToInertial(Vector3D &vector);
+	void rotateToEquatorial(Vector3D &vector);
 
 	double longitude[nLongMax];
 	double latitude[nLatMax];
@@ -114,4 +116,3 @@ protected:
 };
 
 #endif /* PLANETSURFACE_H */
-

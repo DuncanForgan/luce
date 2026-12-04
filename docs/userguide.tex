@@ -177,6 +177,36 @@ angular momentum has undefined elements; these are output as zero.
 \item{\texttt{WinterSolstice (double)}} orbital longitude of the winter solstice (degrees)
 \end{itemize}
 
+The surface grid uses longitude $\lambda$ increasing eastward from $0$ to
+$2\pi$, and colatitude $\theta$ from $0$ at the north pole to $\pi$ at the
+south pole (the equator is $\pi/2$). Grid coordinates and output angles are
+in radians. Longitude zero at time zero is fixed by the reference frame,
+not by any source. The body rotates in the direction of increasing longitude
+by $2\pi t/P_{\rm spin}$, with time in years.
+
+For orbital inputs, the reference plane is the initial plane specified by
+\texttt{Inclination} and \texttt{LongAscend}; its $x$ axis points along the
+ascending node. For positional inputs it is the inertial XY plane, with $x$
+along the inertial X axis. This reference plane and the spin axis are fixed
+in inertial space throughout the simulation. \texttt{WinterSolstice}, default
+zero, is the orbital longitude of the surface body's position relative to
+its orbital centre, measured in that plane from its $x$ axis. The north spin
+axis is tilted by \texttt{Obliquity} toward this longitude, so a source at the
+orbital centre is farthest south at winter solstice. At zero obliquity, the
+prime meridian at time zero points along the reference $x$ axis; otherwise it
+is obtained by applying the same tilt to that axis.
+
+For each grid point, illumination uses the vector from the actual surface
+position (radius in solar radii) to the source, including its local distance
+and incidence angle. Altitude is the angle above the local horizon;
+azimuth is measured eastward from local north in $[0,2\pi)$. Azimuth is
+undefined at zenith and nadir, and the north/east directions at the poles
+depend on the grid longitude. Hour angle is the signed difference between
+the rotating longitude and the source's equatorial longitude as seen from
+the body centre, wrapped to $[-\pi,\pi]$; unlike altitude and azimuth it does
+not include surface parallax. Eclipse fractions are computed at the body
+centre and applied uniformly across the surface.
+
 \section{Outputs}
 
 
