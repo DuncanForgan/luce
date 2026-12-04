@@ -34,6 +34,7 @@ public:
 	double getEquilibriumTemperature(){return temperature;}
 
 	void setReflectiveLuminosity(double lum){reflectiveLuminosity = lum;}
+	double getReflectiveLuminosity(){return reflectiveLuminosity;}
 	void setAlbedo (double alb){albedo = alb;}
 	double getAlbedo(){return albedo;}
 
@@ -50,4 +51,3 @@ protected:
 };
 
 #endif /* PLANET_H */
-

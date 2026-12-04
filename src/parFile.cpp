@@ -10,6 +10,7 @@
 #include "parFile.h"
 #include "Constants.h"
 #include <iostream> // Included for debug lines only
+#include <cmath>
 #include <math.h>
 #include <string>
 
@@ -360,7 +361,11 @@ void parFile::readVectorDoubleVariable(string &par, istringstream &iss, int &bod
      */
     
     double value;
-    iss>> value;
+    if (!(iss >> value) && par == "Albedo")
+    {
+        string invalid = "expected a finite number";
+        reportError(par, invalid);
+    }
     
     cout << par << endl;
     
@@ -485,6 +490,15 @@ void parFile::checkParameters()
     
     checkDoubleValueDefined("SnapshotTime");
     checkDoubleValueDefined("MaximumTime");
+
+    if (boolVariables["PlanetaryIllumination"])
+        for (int i = 0; i < intVariables["Number_Bodies"]; ++i)
+            if (vectorStringVariables["BodyType"][i] == "Planet")
+            {
+                double &albedo = vectorDoubleVariables["Albedo"][i];
+                if (!std::isfinite(albedo) || albedo < 0.0 || albedo > 1.0)
+                    reportError("Albedo", albedo);
+            }
     
 }
 
