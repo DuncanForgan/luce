@@ -22,6 +22,7 @@
 #include <time.h>
 #include <fstream>
 #include <sstream>
+#include <algorithm>
 
 using namespace std;
 
@@ -90,7 +91,7 @@ int main(int argc, char* argv[])
         tSnap = input.getDoubleVariable("SnapshotTime");
         
         bool restart = input.getBoolVariable("Restart");
-        bool fullOutput = input.getBoolVariable("fullOutput");
+        bool fullOutput = input.getBoolVariable("FullOutput");
         string systemName = input.getStringVariable("SystemName");
         
 
@@ -175,6 +176,7 @@ int main(int argc, char* argv[])
 
     nBodySystem.initialise2DFluxOutput(systemName);
     nBodySystem.setFluxOutput(fullOutput);
+    nBodySystem.setNTime(nTime);
 
     if(fullOutput)
     {
@@ -202,7 +204,7 @@ int main(int argc, char* argv[])
     printf("System set up: Running \n");
     while (timeunit < tMax)
 	{
-	tStop = timeunit + tSnap;
+	tStop = min(timeunit + tSnap, tMax);
 
 	dtflux = 0.0;
 
@@ -210,10 +212,11 @@ int main(int argc, char* argv[])
 	    {
 
 	    // Evolve the NBody particles for the minimum timestep in code units
+	    dtunit = min(dtunit, tStop - timeunit);
 	    nBodySystem.evolveSystem(dtunit);
 
 	    timeunit = timeunit + dtunit;
-	    dtflux = dtflux + dtyr;
+	    dtflux = dtflux + dtunit/twopi;
 
 	    // Recalculate the minimum timestep
 	    nBodySystem.calcNBodyTimestep(dtmax);
@@ -265,4 +268,3 @@ int main(int argc, char* argv[])
 
     return 0;
     }
-

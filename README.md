@@ -36,3 +36,10 @@ Once compiled, the code is executed with the command
 `> ./luce input.params`
 
 The code was originally developed using the eclipse CDT.  We now recommend using the Makefile in `\src` to compile with g++.
+
+Run the scientific regression checks with `make -C src test`. The target requires
+g++ and Python 3, and builds and runs the tests in temporary directories. The
+checks use a circular equal-mass binary (quarter-orbit position and energy),
+the inverse-square solar flux at 1 AU, and the analytic one-rotation integral
+of a cosine illumination pattern. The output integration test checks a 4 by 8
+surface grid, multiple sources and surfaces, and a partial final snapshot.

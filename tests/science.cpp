@@ -20,12 +20,33 @@ public:
     double elevation(int source, int longitude, int latitude) { return altitude[source][longitude][latitude]; }
 };
 
+class TestSystem : public System {
+public:
+    TestSystem(string &name, vector<Body*> &bodies, double control)
+        : System(name, bodies) { timeControl = control; }
+};
+
 static void close_to(const char *label, double actual, double expected, double tolerance)
 {
     if (!std::isfinite(actual) || std::fabs(actual - expected) > tolerance) {
         std::cerr << label << ": expected " << expected << ", got " << actual << std::endl;
         std::exit(1);
     }
+}
+
+static double quarter_orbit_error(double control)
+{
+    string leftName = "left", rightName = "right", name = "binary";
+    double mass = 0.5, radius = 1.0;
+    Vector3D lp(-0.5, 0, 0), rp(0.5, 0, 0), lv(0, -0.5, 0), rv(0, 0.5, 0);
+    Body left(leftName, mass, radius, lp, lv), right(rightName, mass, radius, rp, rv);
+    vector<Body*> bodies;
+    bodies.push_back(&left);
+    bodies.push_back(&right);
+    TestSystem system(name, bodies, control);
+    system.evolveSystem(0.0, pi / 2);
+    Vector3D position = right.getPosition();
+    return std::hypot(position.elements[0], position.elements[1] - 0.5);
 }
 
 int main()
@@ -42,12 +63,14 @@ int main()
     Body *source = &first;
     int index = 0;
     double eclipse = 0.0, time = 0.0, dt = 0.0;
+    surface->calcLongitudeOfNoon(source, index);
     surface->calcFlux(index, source, eclipse, time, dt);
     close_to("solar flux at substellar point", surface->total(0, 2), fluxsol, fluxsol * 1e-8);
     close_to("stellar altitude at substellar point", surface->elevation(0, 0, 2), pi / 2, 1e-8);
     close_to("night-side flux", surface->total(4, 2), 0.0, 1e-8);
     source = &second;
     index = 1;
+    surface->calcLongitudeOfNoon(source, index);
     surface->calcFlux(index, source, eclipse, time, dt);
     close_to("second star at twice the distance", surface->total(2, 2), fluxsol / 4, fluxsol * 1e-8);
     close_to("second star does not move first star's noon", surface->total(0, 2), fluxsol, fluxsol * 1e-8);
@@ -69,5 +92,30 @@ int main()
     close_to("rotation-integrated flux", surface->accumulated(0, 2), fluxsol / pi, fluxsol * 1e-6);
     close_to("night duration", surface->dark(0, 2), 0.5, 1e-10);
     delete surface;
+
+    // Equal masses of 1/2 at separation 1 have angular frequency 1 in code units.
+    string leftName = "left", rightName = "right", systemName = "binary";
+    double halfMass = 0.5;
+    Vector3D leftPosition(-0.5, 0, 0), rightPosition(0.5, 0, 0);
+    Vector3D leftVelocity(0, -0.5, 0), rightVelocity(0, 0.5, 0);
+    Body left(leftName, halfMass, radius, leftPosition, leftVelocity);
+    Body right(rightName, halfMass, radius, rightPosition, rightVelocity);
+    vector<Body*> bodies;
+    bodies.push_back(&left);
+    bodies.push_back(&right);
+    TestSystem binary(systemName, bodies, 0.00002);
+    binary.calcInitialProperties();
+    binary.calcTotalEnergy();
+    close_to("binary energy", binary.getTotalEnergy(), -0.125, 1e-12);
+    binary.evolveSystem(0.0, pi / 2);
+    close_to("quarter orbit x", right.getPosition().elements[0], 0.0, 2e-6);
+    close_to("quarter orbit y", right.getPosition().elements[1], 0.5, 2e-6);
+    close_to("quarter orbit energy", binary.getTotalEnergy(), -0.125, 1e-8);
+    double coarse = quarter_orbit_error(0.04);
+    double fine = quarter_orbit_error(0.01);
+    if (!(fine < coarse * 0.3)) {
+        std::cerr << "orbit did not converge: coarse " << coarse << ", fine " << fine << std::endl;
+        return 1;
+    }
     return 0;
 }

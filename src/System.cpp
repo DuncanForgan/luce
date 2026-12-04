@@ -413,7 +413,7 @@ void System::calcTotalEnergy()
 	body_ref_mass = bodies[body]->getMass();
 	body_ref_vel = bodies[body]->getVelocity();
 
-	for (other_body = 0; other_body < number_bodies; other_body++)
+	for (other_body = body + 1; other_body < number_bodies; other_body++)
 	    {
 	    if (body != other_body)
 		{
@@ -727,6 +727,7 @@ void System::calcInitialProperties()
 
     // Calculate Total Energy, and define initial value
 
+    calcTotalEnergy();
     initialEnergy = totalEnergy;
     deltaEnergy = 0.0;
 
@@ -889,6 +890,7 @@ void System::evolveSystem(double tbegin, double tend)
 
     while (time < tend)
 	{
+	timeStep = min(timeStep, tend - time);
 
 
 #pragma omp parallel default(none) \
@@ -1350,4 +1352,3 @@ int System::countPlanetSurfaces()
     }
     return nPlanetSurfaces;
 }
-
