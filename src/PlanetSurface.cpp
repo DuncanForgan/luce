@@ -278,7 +278,9 @@ void PlanetSurface::writeFluxFile(int &snapshotNumber, int &nTime, double &time,
 
 	string numString = convert.str();
 
-	int nzeros =int(log10(nTime) + 1);
+	ostringstream count;
+	count << nTime;
+	int nzeros = count.str().length();
 
 	while (int(numString.length()) < nzeros) {
 		numString = "0" + numString;
@@ -367,33 +369,23 @@ void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
 	 * Calculates the flux received from one star over the entire surface
 	 */
 
-	double rdotn, declination, long_apparent;
+	double rdotn, long_apparent;
 	double magpos, lstar, fluxtemp;
 	Vector3D pos, unitpos, planetpos, starpos;
-	Vector3D zvector(0.0, 0.0, 1.0);
 
 	double pi = 3.14159265285;
 
 	// Get position of planet relative to star
 	planetpos = getPosition();
 	starpos = star->getPosition();
-	pos = (starpos).relativeVector(planetpos);
+	pos = planetpos.relativeVector(starpos);
 	magpos = pos.magVector();
 	unitpos = pos.unitVector();
 	lstar = star->getLuminosity();
 
-	// Declination of the Sun - angle between planet's position vector and equator (at noon)
-
 	Vector3D decVector(unitpos.elements[0], unitpos.elements[1],
 			unitpos.elements[2]);
-
-	// Rotate this vector if planet has non-zero obliquity
-	if (obliquity != 0.0) {
-		decVector.rotateX(obliquity);
-	}
-
-	rdotn = unitpos.dotProduct(decVector);
-	declination = safeAcos(rdotn);
+	decVector.rotateX(-obliquity);
 
 	// Now begin calculation over latitude and longitude points
 
@@ -404,23 +396,15 @@ void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
 
 	// Rotate planet according to its spin period
 
-	long_apparent = fmod(
-		longitude[j] - noon[istar] + twopi * time / Pspin, twopi);
+	long_apparent = fmod(longitude[j] + twopi * time / Pspin, twopi);
 
 	// Calculate hour angle - distance between current longitude and noon
 
 	// Distance between longitude and noon = hourAngle
 	// hour angle between -180 and +180
 
-	Vector3D longSurface(cos(long_apparent), sin(long_apparent), 0.0);
-
-	rdotn = unitpos.dotProduct(longSurface);
-	hourAngle[istar][j] = safeAcos(rdotn);
-
-	if ((unitpos.crossProduct(longSurface)).dotProduct(zvector) > 0.0)
-	    {
-	    hourAngle[istar][j] = -hourAngle[istar][j];
-	    }
+	hourAngle[istar][j] = remainder(long_apparent -
+		atan2(decVector.elements[1], decVector.elements[0]), twopi);
 
 #pragma omp parallel default(none) \
 shared(j,longitude,latitude,hourAngle,flux,nLatitude)\
@@ -457,7 +441,7 @@ shared(fluxsol,eclipseFraction,darkness,integratedflux,dt) \
                 
 				if (rdotn > 0.0) {
 
-					fluxtemp = lstar * rdotn / (4.0 * pi * magpos * magpos);
+					fluxtemp = lstar * rdotn / (magpos * magpos);
 
 				}
 				else
@@ -475,36 +459,16 @@ shared(fluxsol,eclipseFraction,darkness,integratedflux,dt) \
 					fluxmax = fluxtot[j][k];
 				}
 
-				// Calculate altitude and azimuthal position on sky, and angular size
-				// Formulae not exactly as used normally
-				// As we measure latitudes from 0 to 180, not -90 to 90, some sines have become cosines, and vice versa
-				// (some extra plus and minus signs as a result)
-
-				//altitude = cos(declination) * cos(latitude) * cos(hourAngle) + sin(declination) * sin(latitude);  // These calculations assume lat->-90,90 deg
-
-				altitude[istar][j][k] = -cos(declination)
-						* cos(hourAngle[istar][j]) * sin(latitude[k])
-						+ sin(declination) * cos(latitude[k]); // These calculations assume lat->0,180 deg
-				altitude[istar][j][k] = asin(altitude[istar][j][k]);
-
-				// Azimuth angle measured from north, clockwise
-
-				if (cos(altitude[istar][j][k]) * sin(latitude[k]) != 0.0) {
-
-					//azimuth = (sin(declination) - sin(altitude)*cos(latitude))/(cos(altitude)*cos(latitude)); // These calculations assume lat->-90, 90 deg
-					azimuth[istar][j][k] = (sin(altitude[istar][j][k])
-							* sin(latitude[k]) - sin(declination))
-							/ (cos(altitude[istar][j][k]) * sin(latitude[k])); // These calculations assume lat->0, 180 deg
-					azimuth[istar][j][k] = safeAcos(azimuth[istar][j][k]);
-				} else {
-					azimuth[istar][j][k] = 0.0;
-				}
-
-				// If hour angle positive (afternoon) azimuth is > 180
-
-				if (hourAngle[istar][j] > 0.0) {
-					azimuth[istar][j][k] = 2.0 * pi - azimuth[istar][j][k];
-				}
+				altitude[istar][j][k] = asin(max(-1.0, min(1.0, rdotn)));
+				Vector3D north(-cos(latitude[k]) * cos(long_apparent),
+						-cos(latitude[k]) * sin(long_apparent), sin(latitude[k]));
+				Vector3D east(-sin(long_apparent), cos(long_apparent), 0.0);
+				north.rotateX(obliquity);
+				east.rotateX(obliquity);
+				azimuth[istar][j][k] = atan2(unitpos.dotProduct(east),
+						unitpos.dotProduct(north));
+				if (azimuth[istar][j][k] < 0.0)
+					azimuth[istar][j][k] += twopi;
 
 			}
 		}
@@ -543,5 +507,3 @@ void PlanetSurface::calcIntegratedQuantities(double &dt) {
 	}
 
 }
-
-

@@ -34,6 +34,13 @@ build: luce
 luce:  $(OBJECTSA)
 	$(CC) $(CFLAGS) -o $@ $(OBJECTSA)
 
+test:
+	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
+	$(CC) $(CFLAGS) -I. ../tests/science.cpp Vector3D.cpp Body.cpp Star.cpp Planet.cpp PlanetSurface.cpp System.cpp parFile.cpp -o "$$tmp/science" && \
+	$(CC) $(CFLAGS) -I. ../tests/known_science.cpp Vector3D.cpp Body.cpp Star.cpp Planet.cpp PlanetSurface.cpp System.cpp parFile.cpp -o "$$tmp/known_science" && \
+	$(CC) $(CFLAGS) $(SOURCESA) -o "$$tmp/luce" && \
+	(cd "$$tmp" && ./science) && python3 ../tests/integration.py "$$tmp/luce" "$$tmp/known_science"
+
 # Clean statements:
 clean: 
 	\rm *.o luce
