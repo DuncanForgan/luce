@@ -21,9 +21,17 @@ double occultedArea(const vector<Disc> &discs)
 {
     const double circle = 2.0 * acos(-1.0);
     double area = 0.0;
+    for (size_t i = 1; i < discs.size(); ++i)
+        if (hypot(discs[i].x, discs[i].y) + discs[0].r <= discs[i].r)
+            return 1.0;
     for (size_t i = 0; i < discs.size(); ++i)
     {
         const Disc &a = discs[i];
+        bool duplicate = false;
+        for (size_t j = 1; j < i; ++j)
+            if (discs[j].x == a.x && discs[j].y == a.y && discs[j].r == a.r)
+                duplicate = true;
+        if (duplicate) continue;
         vector<double> angles;
         angles.push_back(0.0);
         angles.push_back(circle);
@@ -54,8 +62,7 @@ double occultedArea(const vector<Disc> &discs)
             {
                 if (j == i) continue;
                 double d = hypot(x - discs[j].x, y - discs[j].y);
-                if (d < discs[j].r || (d == discs[j].r && j < i &&
-                    discs[j].x == a.x && discs[j].y == a.y && discs[j].r == a.r))
+                if (d < discs[j].r && !(discs[j].x == a.x && discs[j].y == a.y && discs[j].r == a.r))
                     insideBlocker = true;
             }
             if ((i == 0 && insideBlocker) || (i != 0 && insideSource && !insideBlocker))
@@ -803,11 +810,11 @@ vector<double> System::checkForEclipses(int bodyIndex)
             if (d <= 0.0 || d >= distance || r <= 0.0) continue;
             Vector3D direction = blocker.scaleVector(1.0 / d);
             double cosine = max(-1.0, min(1.0, axis.dotProduct(direction)));
-            double separation = acos(cosine);
-            double apparentRadius = asin(min(1.0, r / d));
-            if (separation >= discs[0].r + apparentRadius) continue;
             double x = direction.dotProduct(xaxis), y = direction.dotProduct(yaxis);
             double transverse = hypot(x, y);
+            double separation = atan2(transverse, cosine);
+            double apparentRadius = asin(min(1.0, r / d));
+            if (separation >= discs[0].r + apparentRadius) continue;
             discs.push_back(Disc{transverse > 0.0 ? separation*x/transverse : 0.0,
                                  transverse > 0.0 ? separation*y/transverse : 0.0,
                                  apparentRadius});

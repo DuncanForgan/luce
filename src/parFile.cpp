@@ -361,7 +361,11 @@ void parFile::readVectorDoubleVariable(string &par, istringstream &iss, int &bod
      */
     
     double value;
-    iss>> value;
+    if (!(iss >> value) && par == "Albedo")
+    {
+        string invalid = "expected a finite number";
+        reportError(par, invalid);
+    }
     
     cout << par << endl;
     

@@ -64,7 +64,7 @@ Obliquity 0
                 lines = (path / "sample_surface_1.flux").read_text().splitlines()[1:]
                 outputs.append([float(line.split()[2]) for line in lines])
             self.assertTrue(any(on > off + 0.01 for on, off in zip(outputs[1], outputs[0])))
-            for albedo in ("-0.1", "1.1"):
+            for albedo in ("-0.1", "1.1", "nan", "inf", "invalid"):
                 (path / "input.params").write_text(parameters.format(enabled="T", albedo=albedo))
                 result = subprocess.run([str(EXECUTABLE), "input.params"], cwd=path,
                                         capture_output=True, text=True)
@@ -250,6 +250,10 @@ class KnownScienceTests(unittest.TestCase):
 
     def test_multiple_disjoint_eclipses(self):
         self.run_scenario("multiple")
+
+    def test_overlapping_eclipses(self):
+        self.run_scenario("overlap")
+        self.run_scenario("duplicate")
 
     def test_blocker_behind_observer(self):
         self.run_scenario("behind")

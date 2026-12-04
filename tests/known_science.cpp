@@ -39,25 +39,31 @@ static bool eclipse(const string &scenario)
     if (scenario == "partial")
         blockerPosition = Vector3D(5 * std::cos(angle), 5 * std::sin(angle), 0);
     if (scenario == "annular") blockerRadius *= 0.5;
-    if (scenario == "multiple") {
+    if (scenario == "multiple" || scenario == "overlap" || scenario == "duplicate") {
         blockerRadius *= 0.25;
-        blockerPosition = Vector3D(5 * std::cos(angle / 2), 5 * std::sin(angle / 2), 0);
+        double offset = scenario == "multiple" ? angle / 2 : angle / 8;
+        blockerPosition = Vector3D(5 * std::cos(offset), 5 * std::sin(offset), 0);
     }
     if (scenario == "behind") blockerPosition = Vector3D(-5, 0, 0);
     Body observer(observerName, mass, observerRadius, origin, zero);
     Body source(sourceName, mass, sourceRadius, sourcePosition, zero);
     Body blocker(blockerName, mass, blockerRadius, blockerPosition, zero);
-    Vector3D otherPosition(5 * std::cos(angle / 2), -5 * std::sin(angle / 2), 0);
+    double otherOffset = scenario == "multiple" ? angle / 2 : angle / 8;
+    Vector3D otherPosition(5 * std::cos(otherOffset), -5 * std::sin(otherOffset), 0);
+    if (scenario == "duplicate") otherPosition = blockerPosition;
     Body otherBlocker(otherBlockerName, mass, blockerRadius, otherPosition, zero);
     vector<Body*> bodies;
     bodies.push_back(&observer);
     bodies.push_back(&source);
     bodies.push_back(&blocker);
-    if (scenario == "multiple") bodies.push_back(&otherBlocker);
+    if (scenario == "multiple" || scenario == "overlap" || scenario == "duplicate")
+        bodies.push_back(&otherBlocker);
     System system(name, bodies);
     double expected = scenario == "total" ? 1.0 :
                       scenario == "annular" ? 0.25 :
                       scenario == "multiple" ? 0.125 :
+                      scenario == "duplicate" ? 0.0625 :
+                      scenario == "overlap" ? 1.0 / 12.0 + std::sqrt(3.0) / (32.0 * pi) :
                       scenario == "partial" ? 2.0 / 3.0 - std::sqrt(3.0) / (2.0 * pi) : 0.0;
     // The overlap of equal apparent discs separated by one radius is
     // 2/3 - sqrt(3)/(2*pi); angular-disc approximation error is below 1e-6.
@@ -200,7 +206,7 @@ int main(int argc, char **argv)
     if (argc != 2) return 2;
     string scenario(argv[1]);
     if (scenario == "total" || scenario == "annular" || scenario == "partial" ||
-        scenario == "behind" || scenario == "multiple")
+        scenario == "behind" || scenario == "multiple" || scenario == "overlap" || scenario == "duplicate")
         return eclipse(scenario) ? 0 : 1;
     if (scenario == "thermal") return thermal() ? 0 : 1;
     if (scenario == "planet-reflection") return planetary_illumination(1.0) ? 0 : 1;
