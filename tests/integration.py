@@ -10,6 +10,7 @@ import unittest
 EXECUTABLE = pathlib.Path(sys.argv.pop(1)).resolve()
 KNOWN_SCIENCE = pathlib.Path(sys.argv.pop(1)).resolve()
 KNOWN_ISSUES = os.environ.get("LUCE_TEST_KNOWN_ISSUES") == "1"
+known_issue = unittest.skipUnless(KNOWN_ISSUES, "known defect; set LUCE_TEST_KNOWN_ISSUES=1 to run")
 
 
 class OutputTests(unittest.TestCase):
@@ -90,35 +91,44 @@ Obliquity 10
                     self.assertTrue(all(len(line.split()) == 10 for line in lines))
 
 
-@unittest.skipUnless(KNOWN_ISSUES, "known defects; set LUCE_TEST_KNOWN_ISSUES=1 to run")
 class KnownScienceTests(unittest.TestCase):
     def run_scenario(self, scenario):
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run([str(KNOWN_SCIENCE), scenario], cwd=directory, check=True)
 
+    @known_issue
     def test_total_eclipse(self):
         self.run_scenario("total")
 
+    @known_issue
     def test_annular_eclipse(self):
         self.run_scenario("annular")
 
+    @known_issue
     def test_partial_eclipse(self):
         self.run_scenario("partial")
 
+    @known_issue
+    def test_multiple_disjoint_eclipses(self):
+        self.run_scenario("multiple")
+
+    @known_issue
     def test_blocker_behind_observer(self):
         self.run_scenario("behind")
 
+    @known_issue
     def test_planet_thermal_luminosity_units(self):
         self.run_scenario("thermal")
 
+    @known_issue
     def test_planet_reflected_illumination(self):
         self.run_scenario("planet-reflection")
 
+    @known_issue
     def test_planet_thermal_illumination(self):
         self.run_scenario("planet-thermal")
 
 
-@unittest.skipUnless(KNOWN_ISSUES, "known defects; set LUCE_TEST_KNOWN_ISSUES=1 to run")
 class KnownIntegrationTests(unittest.TestCase):
     @staticmethod
     def parameters(maximum, snapshot, restart=False):
@@ -168,6 +178,7 @@ Obliquity 10
         subprocess.run([str(EXECUTABLE), "input.params"], cwd=directory,
                        check=True, stdout=subprocess.DEVNULL)
 
+    @known_issue
     def test_restart_continues_time_state_and_accumulated_flux(self):
         # A split on a snapshot boundary keeps numerical quadrature intervals identical.
         with tempfile.TemporaryDirectory() as directory:
@@ -196,6 +207,7 @@ Obliquity 10
                     for expected_value, actual_value in zip(expected_line.split(), actual_line.split()):
                         self.assertAlmostEqual(float(expected_value), float(actual_value), delta=2e-3)
 
+    @known_issue
     def test_flux_and_darkness_temporal_convergence(self):
         # One day, as the surface rotates once. Compare to a fine numerical
         # reference because the star's direction changes slightly during the orbit.

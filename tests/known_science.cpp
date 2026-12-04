@@ -29,6 +29,7 @@ static bool near(const char *label, double actual, double expected, double toler
 static bool eclipse(const string &scenario)
 {
     string observerName = "observer", sourceName = "source", blockerName = "blocker", name = "eclipse";
+    string otherBlockerName = "other-blocker";
     double mass = 1.0, observerRadius = 0.01, sourceRadius = 1.0, blockerRadius = 0.5;
     Vector3D origin(0, 0, 0), zero(0, 0, 0), sourcePosition(10, 0, 0);
     // At 5 AU, half a solar radius has the same apparent radius as one at 10 AU.
@@ -37,17 +38,25 @@ static bool eclipse(const string &scenario)
     if (scenario == "partial")
         blockerPosition = Vector3D(5 * std::cos(angle), 5 * std::sin(angle), 0);
     if (scenario == "annular") blockerRadius *= 0.5;
+    if (scenario == "multiple") {
+        blockerRadius *= 0.25;
+        blockerPosition = Vector3D(5 * std::cos(angle / 2), 5 * std::sin(angle / 2), 0);
+    }
     if (scenario == "behind") blockerPosition = Vector3D(-5, 0, 0);
     Body observer(observerName, mass, observerRadius, origin, zero);
     Body source(sourceName, mass, sourceRadius, sourcePosition, zero);
     Body blocker(blockerName, mass, blockerRadius, blockerPosition, zero);
+    Vector3D otherPosition(5 * std::cos(angle / 2), -5 * std::sin(angle / 2), 0);
+    Body otherBlocker(otherBlockerName, mass, blockerRadius, otherPosition, zero);
     vector<Body*> bodies;
     bodies.push_back(&observer);
     bodies.push_back(&source);
     bodies.push_back(&blocker);
+    if (scenario == "multiple") bodies.push_back(&otherBlocker);
     System system(name, bodies);
     double expected = scenario == "total" ? 1.0 :
                       scenario == "annular" ? 0.25 :
+                      scenario == "multiple" ? 0.125 :
                       scenario == "partial" ? 2.0 / 3.0 - std::sqrt(3.0) / (2.0 * pi) : 0.0;
     // The overlap of equal apparent discs separated by one radius is
     // 2/3 - sqrt(3)/(2*pi); angular-disc approximation error is below 1e-6.
@@ -103,7 +112,8 @@ int main(int argc, char **argv)
 {
     if (argc != 2) return 2;
     string scenario(argv[1]);
-    if (scenario == "total" || scenario == "annular" || scenario == "partial" || scenario == "behind")
+    if (scenario == "total" || scenario == "annular" || scenario == "partial" ||
+        scenario == "behind" || scenario == "multiple")
         return eclipse(scenario) ? 0 : 1;
     if (scenario == "thermal") return thermal() ? 0 : 1;
     if (scenario == "planet-reflection") return planetary_illumination(1.0) ? 0 : 1;
