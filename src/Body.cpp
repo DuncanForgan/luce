@@ -303,6 +303,14 @@ void Body::calcOrbitFromVector(double G, double totmass)
     double magpos, nscalar;
 
     calcOrbitalAngularMomentum();
+    if (G * totmass <= 0.0 || position.magVector() == 0.0 || magOrbitalAngularMomentum == 0.0)
+    {
+        eccentricityVector = Vector3D();
+        eccentricity = semiMajorAxis = period = inclination = 0.0;
+        longitudeAscendingNode = argumentPeriapsis = longitudePeriapsis = 0.0;
+        trueAnomaly = meanAnomaly = eccentricAnomaly = 0.0;
+        return;
+    }
     calcEccentricity(G, totmass);
 
     // Calculate semi-major axis from |h| and |e|

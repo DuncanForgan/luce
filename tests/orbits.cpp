@@ -146,8 +146,40 @@ static void hierarchy(bool reordered)
     }
     vector_close("hierarchy COM", com, zero);
     vector_close("hierarchy momentum", momentum, zero);
+    FILE *output = tmpfile();
+    if (!output) std::exit(1);
+    double time = 0.0;
+    system.outputNBodyData(output, time, centres);
+    fclose(output);
+    close_to("single root undefined axis", star.getSemiMajorAxis(), 0.0);
+    close_to("single root undefined eccentricity", star.getEccentricity(), 0.0);
+    close_to("output moon axis", moon.getSemiMajorAxis(), 0.2);
     moon.calcOrbitFromVector(1.0, &planet);
     close_to("moon relative semimajor axis", moon.getSemiMajorAxis(), 0.2);
+}
+
+static void mixed_roots()
+{
+    string firstName = "first", secondName = "second", thirdName = "third", name = "mixed";
+    double m1 = 3.0, m2 = 1.0, m3 = 2.0, radius = 1.0;
+    Vector3D zero;
+    Body first(firstName, m1, radius, zero, zero), second(secondName, m2, radius, zero, zero);
+    Body third(thirdName, m3, radius, zero, zero);
+    elements(first, 0.5, 0.2, 0.4, 0.8, 0.6 + std::acos(-1.0), 1.1);
+    elements(second, 1.5, 0.2, 0.4, 0.8, 0.6, 1.1);
+    elements(third, 10.0, 0.1, 0.3, 0.2, 0.7, 0.9);
+    vector<Body*> bodies{&first, &second, &third};
+    vector<int> centres{0, 0, -1};
+    System system(name, bodies);
+    system.setupOrbits(centres);
+    FILE *output = tmpfile();
+    if (!output) std::exit(1);
+    double time = 0.0;
+    system.outputNBodyData(output, time, centres);
+    fclose(output);
+    close_to("mixed first axis", first.getSemiMajorAxis(), 0.5);
+    close_to("mixed second axis", second.getSemiMajorAxis(), 1.5);
+    close_to("mixed second eccentricity", second.getEccentricity(), 0.2);
 }
 
 static void invalid_hosts()
@@ -183,6 +215,7 @@ int main()
     hierarchy(false);
     hierarchy(true);
     origin_root();
+    mixed_roots();
     invalid_hosts();
     return 0;
 }

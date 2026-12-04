@@ -1162,6 +1162,7 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
     Vector3D position, velocity;
     vector<int> order = orbitOrder(orbitCentre, bodyCount);
     vector<double> subtreeMass(bodyCount);
+    vector<int> root(bodyCount);
     for (int j = 0; j < bodyCount; ++j)
         subtreeMass[j] = bodies[j]->getMass();
     for (vector<int>::reverse_iterator it = order.rbegin(); it != order.rend(); ++it)
@@ -1173,6 +1174,22 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
             barycentricMass += subtreeMass[j];
     // Transform to the Centre of Mass Frame
     transformToCOMFrame();
+    Vector3D baryPosition, baryVelocity;
+    for (size_t i = 0; i < order.size(); ++i)
+    {
+        int j = order[i];
+        root[j] = orbitCentre[j] > 0 ? root[orbitCentre[j] - 1] : j;
+        if (orbitCentre[root[j]] == 0)
+        {
+            baryPosition = baryPosition.addVector(bodies[j]->getPosition().scaleVector(bodies[j]->getMass()));
+            baryVelocity = baryVelocity.addVector(bodies[j]->getVelocity().scaleVector(bodies[j]->getMass()));
+        }
+    }
+    if (barycentricMass > 0.0)
+    {
+        baryPosition = baryPosition.scaleVector(1.0 / barycentricMass);
+        baryVelocity = baryVelocity.scaleVector(1.0 / barycentricMass);
+    }
     //transformToBodyFrame(0);
     
     for (int j = 0; j < bodyCount; j++)
@@ -1186,8 +1203,10 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
         else if (orbitCentre[j] == 0 && barycentricMass > 0.0)
         {
             double otherMass = barycentricMass - subtreeMass[j];
+            bodies[j]->changeFrame(baryPosition, baryVelocity);
             bodies[j]->calcOrbitFromVector(G, otherMass * otherMass * otherMass /
                                               (barycentricMass * barycentricMass));
+            bodies[j]->changeFrame(baryPosition.scaleVector(-1.0), baryVelocity.scaleVector(-1.0));
         }
         else
         {
