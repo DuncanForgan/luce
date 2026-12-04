@@ -278,7 +278,9 @@ void PlanetSurface::writeFluxFile(int &snapshotNumber, int &nTime, double &time,
 
 	string numString = convert.str();
 
-	int nzeros =int(log10(nTime) + 1);
+	ostringstream count;
+	count << nTime;
+	int nzeros = count.str().length();
 
 	while (int(numString.length()) < nzeros) {
 		numString = "0" + numString;

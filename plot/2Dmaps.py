@@ -29,7 +29,7 @@ deletechoice = 'n'
 if(moviechoice=='y'):
     deletechoice = raw_input("Delete .png files? (y/n) ")
 
-nzeros = int(np.log10(nfiles))+1
+nzeros = len(str(nfiles))
 
 # Loop over files
 
@@ -37,10 +37,7 @@ for i in range(nfiles):
 
     # Create filename - how many zeros needed?
     num = str(i+1)
-    k=np.log10(i+1)
-    while (k<nzeros): 
-        num = "0"+num
-        k+=1     
+    num = num.zfill(nzeros)
         
     
     inputfile = prefix +'_'+planetname+'_'+num+'.flux'    

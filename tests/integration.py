@@ -81,7 +81,8 @@ Obliquity 10
                 self.assertEqual(integrated[0].split(), ["4", "8"])
                 self.assertEqual(len(integrated), 33)
                 for number in range(1, 4):
-                    lines = (path / ("sample_" + name + "_" + str(number) + ".flux")).read_text().splitlines()
+                    filename = "sample_" + name + "_" + str(number).zfill(len(str(3))) + ".flux"
+                    lines = (path / filename).read_text().splitlines()
                     self.assertEqual(lines[0].split()[1:], ["4", "8"])
                     self.assertEqual(len(lines), 33)
                     self.assertTrue(all(len(line.split()) == 4 for line in lines[1:]))
@@ -89,6 +90,53 @@ Obliquity 10
                     lines = (path / ("sample_" + name + "_" + star + ".location")).read_text().splitlines()
                     self.assertEqual(len(lines), 3)
                     self.assertTrue(all(len(line.split()) == 10 for line in lines))
+
+    def test_flux_snapshot_filename_padding_at_power_of_ten_boundaries(self):
+        parameters = """\
+ParType Positional
+NBodyOutput orbit.csv
+SnapshotTime 0.001
+NLambda 4
+NLatitude 4
+NLongitude 4
+FullOutput T
+SystemName sample
+Number_Bodies 2
+--
+BodyName sun
+BodyType Star
+Mass 1
+Radius 1
+Position 0 0 0
+Velocity 0 0 0
+Luminosity 1
+EffectiveTemperature 5700
+--
+BodyName one
+BodyType PlanetSurface
+Mass 1e-6
+Radius 0.01
+Position 1 0 0
+Velocity 0 1 0
+RotationPeriod 1
+Obliquity 0
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            for snapshots in (9, 10, 99, 100):
+                run = root / str(snapshots)
+                run.mkdir()
+                run_parameters = parameters.replace(
+                    "NLambda 4\n", "MaximumTime {:.3f}\nNLambda 4\n".format(snapshots / 1000.0)
+                )
+                (run / "input.params").write_text(run_parameters)
+                subprocess.run([str(EXECUTABLE), "input.params"], cwd=run,
+                               check=True, stdout=subprocess.DEVNULL)
+                self.assertEqual(int((run / "sample.info").read_text().splitlines()[0]), snapshots)
+                width = len(str(snapshots))
+                for number in (1, snapshots):
+                    filename = "sample_one_" + str(number).zfill(width) + ".flux"
+                    self.assertTrue((run / filename).is_file(), filename)
 
 
 class KnownScienceTests(unittest.TestCase):

@@ -23,6 +23,7 @@
 #include <fstream>
 #include <sstream>
 #include <algorithm>
+#include <cmath>
 
 using namespace std;
 
@@ -95,7 +96,7 @@ int main(int argc, char* argv[])
         string systemName = input.getStringVariable("SystemName");
         
 
-    nTime = int(tMax/tSnap)+1;
+    nTime = static_cast<int>(ceil(tMax/tSnap));
 
     if(restart)
 	{
