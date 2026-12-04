@@ -1160,6 +1160,17 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
      */
     
     Vector3D position, velocity;
+    vector<int> order = orbitOrder(orbitCentre, bodyCount);
+    vector<double> subtreeMass(bodyCount);
+    for (int j = 0; j < bodyCount; ++j)
+        subtreeMass[j] = bodies[j]->getMass();
+    for (vector<int>::reverse_iterator it = order.rbegin(); it != order.rend(); ++it)
+        if (orbitCentre[*it] > 0)
+            subtreeMass[orbitCentre[*it] - 1] += subtreeMass[*it];
+    double barycentricMass = 0.0;
+    for (int j = 0; j < bodyCount; ++j)
+        if (orbitCentre[j] == 0)
+            barycentricMass += subtreeMass[j];
     // Transform to the Centre of Mass Frame
     transformToCOMFrame();
     //transformToBodyFrame(0);
@@ -1172,9 +1183,15 @@ void System::outputNBodyData(FILE *outputfile, double &time, vector<int> orbitCe
             bodies[j]->calcOrbitFromVector(G, bodies[orbitCentre[j]-1]);
         }
         
+        else if (orbitCentre[j] == 0 && barycentricMass > 0.0)
+        {
+            double otherMass = barycentricMass - subtreeMass[j];
+            bodies[j]->calcOrbitFromVector(G, otherMass * otherMass * otherMass /
+                                              (barycentricMass * barycentricMass));
+        }
         else
         {
-            bodies[j]->calcOrbitFromVector(G, totalMass);
+            bodies[j]->calcOrbitFromVector(G, totalMass - subtreeMass[j]);
         }
         
         position = bodies[j]->getPosition();

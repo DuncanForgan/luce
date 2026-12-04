@@ -14,6 +14,44 @@ known_issue = unittest.skipUnless(KNOWN_ISSUES, "known defect; set LUCE_TEST_KNO
 
 
 class OutputTests(unittest.TestCase):
+    def test_invalid_orbit_centres_fail_before_output(self):
+        parameters = """\
+ParType Orbital
+NBodyOutput orbit.csv
+SnapshotTime 0.001
+MaximumTime 0.001
+NLambda 4
+NLatitude 4
+NLongitude 4
+SystemName sample
+Number_Bodies 2
+--
+BodyName first
+BodyType Star
+Mass 1
+Radius 1
+Luminosity 1
+EffectiveTemperature 5700
+OrbitCentre {first}
+--
+BodyName second
+BodyType Star
+Mass 1
+Radius 1
+Luminosity 1
+EffectiveTemperature 5700
+OrbitCentre {second}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = pathlib.Path(directory)
+            for first, second in ((3, 0), (1, 0), (2, 1)):
+                (path / "input.params").write_text(parameters.format(first=first, second=second))
+                result = subprocess.run([str(EXECUTABLE), "input.params"], cwd=path,
+                                        capture_output=True, text=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Invalid orbital configuration:", result.stderr)
+                self.assertFalse((path / "orbit.csv").exists())
+
     def test_partial_final_snapshot_and_non_square_surfaces(self):
         parameters = """\
 ParType Positional
