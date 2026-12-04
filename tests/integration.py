@@ -182,25 +182,41 @@ class KnownScienceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             subprocess.run([str(KNOWN_SCIENCE), scenario], cwd=directory, check=True)
 
-    @known_issue
     def test_total_eclipse(self):
         self.run_scenario("total")
 
-    @known_issue
     def test_annular_eclipse(self):
         self.run_scenario("annular")
 
-    @known_issue
     def test_partial_eclipse(self):
         self.run_scenario("partial")
 
-    @known_issue
     def test_multiple_disjoint_eclipses(self):
         self.run_scenario("multiple")
 
-    @known_issue
     def test_blocker_behind_observer(self):
         self.run_scenario("behind")
+
+    def test_blocker_behind_source(self):
+        self.run_scenario("behind-source")
+
+    def test_unobscured_source(self):
+        self.run_scenario("unobscured")
+
+    def test_overlapping_eclipses(self):
+        self.run_scenario("overlap")
+
+    def test_coincident_occluders(self):
+        self.run_scenario("duplicate")
+
+    def test_surface_dependent_eclipse(self):
+        self.run_scenario("surface-eclipse")
+
+    def test_angular_disc_convergence(self):
+        self.run_scenario("angular-convergence")
+
+    def test_clipped_overlap_against_sampling(self):
+        self.run_scenario("clipped-overlap")
 
     @known_issue
     def test_planet_thermal_luminosity_units(self):

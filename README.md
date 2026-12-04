@@ -45,7 +45,7 @@ of a cosine illumination pattern. The output integration test checks a 4 by 8
 surface grid, multiple sources and surfaces, and a partial final snapshot.
 GitHub Actions runs the build and this test target on pushes and pull requests.
 
-Regression cases for known eclipse, planetary radiation, restart, and
+Regression cases for known planetary radiation, restart, and
 flux/darkness time-convergence defects are skipped by default. To run them
 while working on fixes, use `LUCE_TEST_KNOWN_ISSUES=1 make -C src test`;
 the target is expected to fail until those defects are fixed. Remove the
