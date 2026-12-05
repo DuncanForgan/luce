@@ -17,6 +17,7 @@
 #include "Vector3D.h"
 #include "Constants.h"
 #include "parFile.h"
+class System;
 class Body {
 public:
 	Body();
@@ -184,7 +185,8 @@ public:
 	virtual void resetFluxTotals(){};
 
 	virtual void findSurfaceLocation(double &longitude, double &latitude){};
-	virtual void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt){};
+	virtual void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt,
+	                      System *system = 0, int observerIndex = -1){};
 	virtual void calcIntegratedQuantities(double &dt){};
 
 

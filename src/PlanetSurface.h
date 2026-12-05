@@ -63,7 +63,8 @@ public:
 
 	void findSurfaceLocation(double &longitude, double &latitude);
 	void findSurfaceLocation();
-	void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt);
+	void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt,
+	              System *system = 0, int observerIndex = -1);
 	void calcIntegratedQuantities(double &dt);
 
 	void writeFluxFile(int &snapshotNumber, int &nTime, double &time,string prefixString);

@@ -8,6 +8,7 @@
 
 
 #include "PlanetSurface.h"
+#include "System.h"
 
 #include <stdio.h>
 #include <sstream>
@@ -366,7 +367,7 @@ void PlanetSurface::writeIntegratedFile() {
 
 
 void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
-		double &time, double &dt) {
+		double &time, double &dt, System *system, int observerIndex) {
 	/*
 	 * Written 1/12/14 by dh4gan
 	 * Calculates the flux received from one star over the entire surface
@@ -399,7 +400,12 @@ void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
 			if (rdotn > 0.0 && distance > 0.0)
 				fluxtemp = lstar * rdotn / (distance * distance);
 
-			flux[istar][j][k] = fluxtemp * (1.0 - eclipseFraction) * fluxsol;
+			double obscured = eclipseFraction;
+			if (system && rdotn > 0.0) {
+				Vector3D point = getPosition().addVector(surface.scaleVector(radius * solradToAU));
+				obscured = system->eclipseFraction(point, observerIndex, istar);
+			}
+			flux[istar][j][k] = fluxtemp * (1.0 - obscured) * fluxsol;
 			fluxtot[j][k] += flux[istar][j][k];
 			if (fluxtot[j][k] > fluxmax)
 				fluxmax = fluxtot[j][k];

@@ -34,6 +34,9 @@ build: luce
 luce:  $(OBJECTSA)
 	$(CC) $(CFLAGS) -o $@ $(OBJECTSA)
 
+lint:
+	clang-tidy $(wildcard *.cpp) $(wildcard ../tests/*.cpp) -- -std=c++11 -I. -DVERSION=\"lint\" -DGIT_HASH=\"lint\"
+
 test:
 	@tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	$(CC) $(CFLAGS) -I. ../tests/science.cpp Vector3D.cpp Body.cpp Star.cpp Planet.cpp PlanetSurface.cpp System.cpp parFile.cpp -o "$$tmp/science" && \

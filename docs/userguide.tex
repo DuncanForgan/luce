@@ -58,6 +58,32 @@
 
 Which will then prompt you to enter a parameter file name.
 
+\subsection{Eclipses}
+
+For each illuminated surface grid point, Luce computes the apparent angular
+radii of the emitting body and any foreground bodies, converting body radii
+from solar radii to AU.  An azimuthal equidistant angular plane centred on
+the source represents these apparent discs as circles.  Their clipped union
+is integrated using circular arcs, so overlapping occluders are not counted
+twice and there is no spatial sampling resolution to choose.
+
+This is a small-angle approximation: it assumes uniformly bright spherical
+sources and opaque spherical occluders, and neglects limb darkening, finite
+source effects at the local horizon, and variations in incidence across the
+source.  The rest of the flux calculation still uses the source direction and
+distance at the planet centre.  It assumes the observer lies outside the
+source and bodies do not physically intersect; a foreground body is selected
+by its centre being closer to the observer and in the source-facing
+hemisphere.  An observer inside a foreground occluder is fully obscured.
+The planar-disc approximation converges to the spherical result as angular
+sizes shrink, with errors typically of order the square of the angular size
+in radians.  For example, an aligned annular eclipse with source angular
+radius $0.1$ radians and blocker angular radius $0.05$ radians gives
+$0.25$ in the disc model versus $0.250626$ for the projected spherical
+source; the difference decreases by approximately a factor of four when
+both angles are halved.  Circular-arc integration is subject to floating
+point roundoff, especially close to tangency or for extreme radius ratios.
+
 \section{Code Design}
 
 This code is object-oriented, with three base classes:
@@ -204,8 +230,8 @@ undefined at zenith and nadir, and the north/east directions at the poles
 depend on the grid longitude. Hour angle is the signed difference between
 the rotating longitude and the source's equatorial longitude as seen from
 the body centre, wrapped to $[-\pi,\pi]$; unlike altitude and azimuth it does
-not include surface parallax. Eclipse fractions are computed at the body
-centre and applied uniformly across the surface.
+not include surface parallax. Eclipse fractions are computed separately at
+each illuminated surface point.
 
 \section{Outputs}
 

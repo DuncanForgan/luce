@@ -37,6 +37,15 @@ Once compiled, the code is executed with the command
 
 The code was originally developed using the eclipse CDT.  We now recommend using the Makefile in `\src` to compile with g++.
 
+For C++ linting, install `clang-tidy` and run `make -C src lint`. To run
+the same check on the staged contents before each commit, install the tracked
+Git hook once with `git config --local core.hooksPath .githooks`. This replaces
+any existing `core.hooksPath`; integrate the hook manually if you already use
+another hook setup. The hook checks all C++ source and test files, including
+their headers, and blocks the commit if lint fails. The current configuration
+excludes a few checks with existing findings; they can be enabled as those
+findings are addressed.
+
 Run the scientific regression checks with `make -C src test`. The target requires
 g++ and Python 3, and builds and runs the tests in temporary directories. The
 checks use a circular equal-mass binary (quarter-orbit position and energy),
@@ -45,7 +54,7 @@ of a cosine illumination pattern. The output integration test checks a 4 by 8
 surface grid, multiple sources and surfaces, and a partial final snapshot.
 GitHub Actions runs the build and this test target on pushes and pull requests.
 
-Regression cases for known eclipse, planetary radiation, restart, and
+Regression cases for known planetary radiation, restart, and
 flux/darkness time-convergence defects are skipped by default. To run them
 while working on fixes, use `LUCE_TEST_KNOWN_ISSUES=1 make -C src test`;
 the target is expected to fail until those defects are fixed. Remove the

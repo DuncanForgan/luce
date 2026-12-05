@@ -10,9 +10,84 @@
 #include <iostream>
 #include <stdio.h>
 #include <algorithm>
+#include <limits>
 #include <stdexcept>
 
 namespace {
+struct EclipseDisc {
+    double x, y, radius;
+};
+
+double discDistance(const EclipseDisc &a, const EclipseDisc &b)
+{
+    return hypot(a.x - b.x, a.y - b.y);
+}
+
+double coveredDiscArea(const vector<EclipseDisc> &discs)
+{
+    const double fullTurn = 2.0 * acos(-1.0);
+    double area = 0.0;
+    for (size_t i = 0; i < discs.size(); ++i)
+    {
+        const EclipseDisc &a = discs[i];
+        vector<double> angles(1, 0.0);
+        angles.push_back(fullTurn);
+        for (size_t j = 0; j < discs.size(); ++j)
+        {
+            if (i == j) continue;
+            const EclipseDisc &b = discs[j];
+            double d = discDistance(a, b);
+            double tolerance = 32.0 * numeric_limits<double>::epsilon()
+                * max(1.0, max(d, max(a.radius, b.radius)));
+            double centre = atan2(b.y - a.y, b.x - a.x);
+            if (d > 0.0 && (fabs(d - (a.radius + b.radius)) <= tolerance ||
+                            fabs(d - fabs(a.radius - b.radius)) <= tolerance))
+            {
+                double contact = centre;
+                if (d < a.radius + b.radius && a.radius < b.radius)
+                    contact += fullTurn / 2.0;
+                contact = fmod(contact + fullTurn, fullTurn);
+                if (contact < 0.0) contact += fullTurn;
+                angles.push_back(contact);
+                continue;
+            }
+            if (d >= a.radius + b.radius || d <= fabs(a.radius - b.radius))
+                continue;
+            double offset = acos(max(-1.0, min(1.0,
+                (a.radius * a.radius + d * d - b.radius * b.radius) / (2.0 * a.radius * d))));
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                double angle = fmod(centre + sign * offset + fullTurn, fullTurn);
+                if (angle < 0.0) angle += fullTurn;
+                angles.push_back(angle);
+            }
+        }
+        sort(angles.begin(), angles.end());
+        for (size_t k = 1; k < angles.size(); ++k)
+        {
+            double start = angles[k - 1], end = angles[k];
+            double middle = (start + end) / 2.0;
+            double x = a.x + a.radius * cos(middle);
+            double y = a.y + a.radius * sin(middle);
+            bool insideSource = hypot(x, y) <= 1.0;
+            bool insideBlocker = false;
+            for (size_t j = 1; j < discs.size(); ++j)
+            {
+                if (j != i && hypot(x - discs[j].x, y - discs[j].y) < discs[j].radius)
+                {
+                    insideBlocker = true;
+                    break;
+                }
+            }
+            if ((i == 0 && insideBlocker) || (i != 0 && insideSource && !insideBlocker))
+                area += 0.5 * (a.radius * a.radius * (end - start)
+                    + a.radius * a.x * (sin(end) - sin(start))
+                    + a.radius * a.y * (cos(start) - cos(end)));
+        }
+    }
+    return area;
+}
+
 vector<int> orbitOrder(const vector<int> &centre, int count)
 {
     if (centre.size() != static_cast<size_t>(count))
@@ -726,110 +801,62 @@ void System::calcInitialProperties()
 
 vector<double> System::checkForEclipses(int bodyIndex)
 {
-    /* Author: dh4gan
-     This method looks from the position of the body given by bodyindex
-     and checks whether any other bodies are obscured from view
-     It does this by looking at impact parameters from the relative
-     vector of a given body and bodyindex.  Any body which has an
-     impact parameter smaller than its radius, and is in front of
-     the given body, obscures it.
+    vector<double> eclipsefrac(bodyCount, 0.0);
+    for (int i = 0; i < bodyCount; ++i)
+        if (i != bodyIndex)
+            eclipsefrac[i] = eclipseFraction(bodies[bodyIndex]->getPosition(), bodyIndex, i);
+    return eclipsefrac;
+}
 
-     The method returns a vector of doubles, describing what fraction of the star is eclipsed [0,1]
-     */
+double System::eclipseFraction(Vector3D observer, int observerIndex, int sourceIndex)
+{
+    Vector3D source = observer.relativeVector(bodies[sourceIndex]->getPosition());
+    double sourceDistance = source.magVector();
+    double sourceRadius = max(0.0, bodies[sourceIndex]->getRadius()) * solradToAU;
+    if (sourceDistance <= sourceRadius || sourceDistance == 0.0) return 0.0;
 
-	vector<double> eclipsefrac(bodyCount,0.0);
-	Vector3D vector_i, vector_j;
-	double mag_i, mag_j, idotj, b;
-	double rad_i, rad_j, rad_i2, rad_j2;
-	double angle1,angle2, area_i, area_j;
+    Vector3D direction = source.scaleVector(1.0 / sourceDistance);
+    Vector3D axis = fabs(direction.elements[0]) < 0.9 ? Vector3D(1, 0, 0) : Vector3D(0, 1, 0);
+    Vector3D xAxis = direction.crossProduct(axis).unitVector();
+    Vector3D yAxis = direction.crossProduct(xAxis);
+    double sourceAngle = asin(sourceRadius / sourceDistance);
+    vector<EclipseDisc> discs(1, EclipseDisc{0.0, 0.0, 1.0});
 
-	for(int i=0; i<bodyCount; i++)
-	{
-
-		// Body cannot eclipse itself
-		if(i==bodyIndex)
-		{
-			eclipsefrac[i]=0.0;
-			continue;
-		}
-
-		//calculate relative vector between i and bodyindex
-
-		vector_i = getBody(bodyIndex)->getPosition().relativeVector(getBody(i)->getPosition());
-		mag_i = vector_i.magVector();
-
-		// Get Radius of body i
-
-		rad_i = getBody(i)->getRadius();
-
-		// Now loop over other bodies to get impact parameters
-
-		for (int j=0; j <bodyCount; j++)
-		{
-			// Skip for bodies i and bodyIndex
-
-			if(j==i or j==bodyIndex)
-			{
-				continue;
-			}
-
-			// Calculate relative vector between body j and bodyIndex
-
-			vector_j = getBody(bodyIndex)->getPosition().relativeVector(getBody(j)->getPosition());
-			mag_j = vector_j.magVector();
-
-			// Get Radius of body j
-
-			rad_j = getBody(j)->getRadius();
-
-			// impact parameter = mag(vector_j)sin alpha = mag(vector_j)*sqrt(1-(vector_i.vector_j)^2)
-
-			if(mag_i*mag_j >0.0 and mag_i>mag_j)
-			{
-				idotj = vector_i.dotProduct(vector_j)/(mag_i*mag_j);
-				b = mag_j*sqrt(1.0-idotj*idotj);
-
-
-				// If impact parameter less than radius, and i further away than j, eclipse of i!
-				// Calculate area covered during eclipse
-				// (sum of two circular segment areas, one for each circle)
-
-				if(b < (rad_i+rad_j) and idotj < 0.0)
-				{
-
-				    //b = b/rad_i;
-				    //rad_i = 1.0;
-				    //rad_j = rad_j/rad_i;
-
-
-					rad_i2 = rad_i*rad_i;
-					rad_j2 = rad_j*rad_j;
-					angle1 = 2.0*safeAcos((rad_i2 + b*b -rad_j2)/(2.0*b*rad_i));
-					angle2 = 2.0*safeAcos((rad_j2 + b*b -rad_i2)/(2.0*b*rad_j));
-
-					area_i = 0.5*rad_i2*(angle1 - sin(angle1));
-					area_j = 0.5*rad_j2*(angle2 - sin(angle2));
-
-					eclipsefrac[i] = (area_i+area_j)/(pi*rad_i2);
-
-
-					if(eclipsefrac[i]>1.0) {eclipsefrac[i] = 1.0;}
-					if(eclipsefrac[i]<0.0) {eclipsefrac[i] = 0.0;}
-
-				}
-			}
-			else
-			{
-				continue;
-			}
-
-		}// End loop over j to get impact parameters
-
-	} //End loop over i to test eclipses
-
-
-	return eclipsefrac;
-
+    for (int j = 0; j < bodyCount; ++j)
+    {
+        if (j == sourceIndex || j == observerIndex) continue;
+        Vector3D offset = observer.relativeVector(bodies[j]->getPosition());
+        double distance = offset.magVector();
+        double radius = max(0.0, bodies[j]->getRadius()) * solradToAU;
+        if (radius == 0.0 || distance >= sourceDistance) continue;
+        if (distance <= radius) return 1.0;
+        double along = direction.dotProduct(offset);
+        if (along <= 0.0) continue;
+        double x = offset.dotProduct(xAxis), y = offset.dotProduct(yAxis);
+        double transverse = hypot(x, y);
+        double separation = atan2(transverse, along);
+        double blockerAngle = asin(radius / distance);
+        if (sourceAngle == 0.0)
+        {
+            if (separation <= blockerAngle) return 1.0;
+            continue;
+        }
+        if (separation >= sourceAngle + blockerAngle) continue;
+        if (separation + sourceAngle <= blockerAngle) return 1.0;
+        double scale = transverse > 0.0 ? separation / (transverse * sourceAngle) : 0.0;
+        EclipseDisc disc = {x * scale, y * scale, blockerAngle / sourceAngle};
+        bool contained = false;
+        for (size_t k = 1; k < discs.size(); )
+        {
+            double d = discDistance(disc, discs[k]);
+            if (d + disc.radius <= discs[k].radius) { contained = true; break; }
+            if (d + discs[k].radius <= disc.radius) discs.erase(discs.begin() + k);
+            else ++k;
+        }
+        if (!contained) discs.push_back(disc);
+    }
+    if (discs.size() == 1) return 0.0;
+    return max(0.0, min(1.0, coveredDiscArea(discs) / acos(-1.0)));
 }
 
 
@@ -1056,7 +1083,7 @@ void System::calc2DFlux(double &time, double &dt)
      *
      */
     
-    vector<double> eclipsefrac;
+    double eclipsefrac = 0.0;
     
     for (int j=0; j<bodyCount; j++)
     {
@@ -1068,7 +1095,6 @@ void System::calc2DFlux(double &time, double &dt)
         {
             
             bodies[j]->resetFluxTotals();
-            eclipsefrac = checkForEclipses(j);
             for(int i=0; i< bodyCount; i++)
             {
                 
@@ -1077,12 +1103,12 @@ void System::calc2DFlux(double &time, double &dt)
                 
                 if(bodies[i]->getType()=="Star")
                 {
-                    bodies[j]->calcFlux(i, bodies[i], eclipsefrac[i], time, dt);
+                    bodies[j]->calcFlux(i, bodies[i], eclipsefrac, time, dt, this, j);
                 }
                 
                 if(bodies[i]->getType()=="Planet" && planetaryIlluminationOn)
                 {
-                    bodies[j]->calcFlux(i, bodies[i], eclipsefrac[i], time, dt);
+                    bodies[j]->calcFlux(i, bodies[i], eclipsefrac, time, dt, this, j);
                 }
                 
             }

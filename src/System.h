@@ -91,6 +91,7 @@ public:
 	void calcInitialProperties();
 	void calcForces(vector<Body*> &bodyarray);
 	vector<double> checkForEclipses(int bodyindex);
+	double eclipseFraction(Vector3D observer, int observerIndex, int sourceIndex);
 
 	void evolveSystem(double tbegin, double tend);
 	void evolveSystem(double dt);
