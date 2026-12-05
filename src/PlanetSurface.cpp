@@ -22,6 +22,7 @@ PlanetSurface::PlanetSurface() :
 	nLongitude = 100;
 	Pspin = 1.0/year;
 	obliquity = 0.5123;
+	winterSolstice = frameInclination = frameAscendingNode = 0.0;
 	fluxmax = 0.0;
 
 	initialiseArrays();
@@ -40,6 +41,7 @@ PlanetSurface::PlanetSurface(string &namestring, double &m,
 	nLongitude = nlong;
 	Pspin = spin;
 	obliquity = obliq;
+	winterSolstice = frameInclination = frameAscendingNode = 0.0;
 	fluxmax = 0.0;
 
 	initialiseArrays();
@@ -50,11 +52,11 @@ PlanetSurface::PlanetSurface(string &namestring, double &m,
 }
 
 PlanetSurface::PlanetSurface(string &namestring, double &m,
-		double &rad, double semimaj, double ecc, double inc, double trueAnom,
+		double &rad, double semimaj, double ecc, double inc, double meanAnom,
 		double longascend, double argper, double G, double totalMass,
 		int &nstar, int &nlat, int &nlong, double &spin, double &obliq) :
-		Body(namestring, m, rad, semimaj, ecc, inc, trueAnom,
-				longascend, argper, G, totalMass) {
+		Body(namestring, m, rad, semimaj, ecc, inc, longascend,
+				argper, meanAnom, G, totalMass) {
 
 	type = "PlanetSurface";
 	nStars = nstar;
@@ -62,6 +64,9 @@ PlanetSurface::PlanetSurface(string &namestring, double &m,
 	nLongitude = nlong;
 	Pspin = spin;
 	obliquity = obliq;
+	winterSolstice = 0.0;
+	frameInclination = inc;
+	frameAscendingNode = longascend;
 	fluxmax = 0.0;
 
 	initialiseArrays();
@@ -82,6 +87,11 @@ Body(input,bodyIndex,G)
     nLongitude = input.getIntVariable("NLongitude");
     Pspin = input.getDoubleVariable("RotationPeriod",bodyIndex)/yearInDays;
     obliquity = input.getDoubleVariable("Obliquity", bodyIndex);
+    winterSolstice = input.getDoubleVariable("WinterSolstice", bodyIndex);
+    frameInclination = input.getStringVariable("ParType") == "Orbital" ?
+        input.getSurfaceFrameInclination(bodyIndex) : 0.0;
+    frameAscendingNode = input.getStringVariable("ParType") == "Orbital" ?
+        input.getSurfaceFrameAscendingNode(bodyIndex) : 0.0;
     fluxmax = 0.0;
     
     initialiseArrays();
@@ -243,27 +253,20 @@ void PlanetSurface::findSurfaceLocation() {
 
 }
 
-void PlanetSurface::calcLongitudeOfNoon(Body* &star, int &istar) {
-	/*
-	 * Written 01/12/14 by dh4gan
-	 * Calculates the initial longitude of noon of a star on the planet's surface
-	 *
-	 */
+void PlanetSurface::rotateToInertial(Vector3D &vector) {
+	vector.rotateZ(-winterSolstice);
+	vector.rotateY(obliquity);
+	vector.rotateZ(winterSolstice);
+	vector.rotateX(frameInclination);
+	vector.rotateZ(frameAscendingNode);
+}
 
-	// Calculate current noon longitudes for each star on planet's surface
-	Vector3D planetpos = getPosition();
-	Vector3D starpos = star->getPosition();
-
-	// Find relative vector from planet to star
-	planetpos = planetpos.relativeVector(starpos);
-
-	// Decompose this to find longitude of noon
-
-	noon[istar] = atan2(planetpos.elements[1], planetpos.elements[0]);
-
-	cout << "Star " << star->getName()
-			<< " is initially overhead for longitude " << noon[istar] << endl;
-
+void PlanetSurface::rotateToEquatorial(Vector3D &vector) {
+	vector.rotateZ(-frameAscendingNode);
+	vector.rotateX(-frameInclination);
+	vector.rotateZ(-winterSolstice);
+	vector.rotateY(-obliquity);
+	vector.rotateZ(winterSolstice);
 }
 
 void PlanetSurface::writeFluxFile(int &snapshotNumber, int &nTime, double &time, string prefixString)
@@ -370,115 +373,49 @@ void PlanetSurface::calcFlux(int &istar, Body* &star, double &eclipseFraction,
 	 * Calculates the flux received from one star over the entire surface
 	 */
 
-	double rdotn, long_apparent;
-	double magpos, lstar, fluxtemp;
-	Vector3D pos, unitpos, planetpos, starpos;
+	Vector3D centreToSource = getPosition().relativeVector(star->getPosition());
+	Vector3D equatorialSource = centreToSource;
+	rotateToEquatorial(equatorialSource);
+	double lstar = star->getLuminosity();
 
-	double pi = 3.14159265285;
+	for (int j = 0; j < nLongitude; j++) {
+		double long_apparent = remainder(longitude[j] + twopi * time / Pspin, twopi);
+		hourAngle[istar][j] = remainder(long_apparent -
+			atan2(equatorialSource.elements[1], equatorialSource.elements[0]), twopi);
 
-	// Get position of planet relative to star
-	planetpos = getPosition();
-	starpos = star->getPosition();
-	pos = planetpos.relativeVector(starpos);
-	magpos = pos.magVector();
-	unitpos = pos.unitVector();
-	lstar = star->getLuminosity();
+		for (int k = 0; k < nLatitude; k++) {
+			Vector3D surface(sin(latitude[k]) * cos(long_apparent),
+					sin(latitude[k]) * sin(long_apparent), cos(latitude[k]));
+			Vector3D north(-cos(latitude[k]) * cos(long_apparent),
+					-cos(latitude[k]) * sin(long_apparent), sin(latitude[k]));
+			Vector3D east(-sin(long_apparent), cos(long_apparent), 0.0);
+			rotateToInertial(surface);
+			rotateToInertial(north);
+			rotateToInertial(east);
+			Vector3D ray = centreToSource.subtractVector(surface.scaleVector(radius * solradToAU));
+			double distance = ray.magVector();
+			Vector3D direction = distance > 0.0 ? ray.scaleVector(1.0 / distance) : Vector3D();
+			double rdotn = direction.dotProduct(surface);
+			double fluxtemp = 0.0;
+			if (rdotn > 0.0 && distance > 0.0)
+				fluxtemp = lstar * rdotn / (distance * distance);
 
-	Vector3D decVector(unitpos.elements[0], unitpos.elements[1],
-			unitpos.elements[2]);
-	decVector.rotateX(-obliquity);
-
-	// Now begin calculation over latitude and longitude points
-
-	// Loop over longitude and latitude
-
-    for (int j = 0; j < nLongitude; j++)
-	{
-
-	// Rotate planet according to its spin period
-
-	long_apparent = fmod(longitude[j] + twopi * time / Pspin, twopi);
-
-	// Calculate hour angle - distance between current longitude and noon
-
-	// Distance between longitude and noon = hourAngle
-	// hour angle between -180 and +180
-
-	hourAngle[istar][j] = remainder(long_apparent -
-		atan2(decVector.elements[1], decVector.elements[0]), twopi);
-
-#pragma omp parallel default(none) \
-shared(j,longitude,latitude,hourAngle,flux,nLatitude)\
-shared(noon,altitude,azimuth,time,obliquity,nStars) \
-shared(fluxsol,eclipseFraction,darkness,integratedflux,dt) \
-	private(k,s,fluxtemp) \
-	reduction(max: fluxmax)
-	{
-#pragma omp for schedule(runtime) ordered
-
-			for (int k = 0; k < nLatitude; k++) {
-
-				// construct surface normal vector at this longitude and latitude
-
-				Vector3D surface(sin(latitude[k]) * cos(long_apparent),
-						sin(latitude[k]) * sin(long_apparent),
-						cos(latitude[k]));
-
-				surface = surface.unitVector();
-
-				// If necessary, rotate surface vector by obliquity
-
-				if (obliquity != 0.0) {
-					surface.rotateX(obliquity);
-				}
-
-				// take the dot product with the unit position vector
-
-				rdotn = unitpos.dotProduct(surface);
-                
-				// Calculate fluxes
-				// if position.surface is less than zero, long/lat location is not illuminated
-
-                
-				if (rdotn > 0.0) {
-
-					fluxtemp = lstar * rdotn / (magpos * magpos);
-
-				}
-				else
-				    {
-				    fluxtemp = 0.0;
-				    }
-
-                
-				double obscured = eclipseFraction;
-				if (system && rdotn > 0.0) {
-					Vector3D point = planetpos.addVector(surface.scaleVector(getRadius() * solradToAU));
-					obscured = system->eclipseFraction(point, observerIndex, istar);
-				}
-				flux[istar][j][k] = fluxtemp * (1.0 - obscured) * fluxsol;
-
-				fluxtot[j][k] = fluxtot[j][k] + flux[istar][j][k];
-
-
-				if (fluxtot[j][k] > fluxmax) {
-					fluxmax = fluxtot[j][k];
-				}
-
-				altitude[istar][j][k] = asin(max(-1.0, min(1.0, rdotn)));
-				Vector3D north(-cos(latitude[k]) * cos(long_apparent),
-						-cos(latitude[k]) * sin(long_apparent), sin(latitude[k]));
-				Vector3D east(-sin(long_apparent), cos(long_apparent), 0.0);
-				north.rotateX(obliquity);
-				east.rotateX(obliquity);
-				azimuth[istar][j][k] = atan2(unitpos.dotProduct(east),
-						unitpos.dotProduct(north));
-				if (azimuth[istar][j][k] < 0.0)
-					azimuth[istar][j][k] += twopi;
-
+			double obscured = eclipseFraction;
+			if (system && rdotn > 0.0) {
+				Vector3D point = getPosition().addVector(surface.scaleVector(radius * solradToAU));
+				obscured = system->eclipseFraction(point, observerIndex, istar);
 			}
-		}
+			flux[istar][j][k] = fluxtemp * (1.0 - obscured) * fluxsol;
+			fluxtot[j][k] += flux[istar][j][k];
+			if (fluxtot[j][k] > fluxmax)
+				fluxmax = fluxtot[j][k];
 
+			altitude[istar][j][k] = asin(max(-1.0, min(1.0, rdotn)));
+			azimuth[istar][j][k] = atan2(direction.dotProduct(east),
+					direction.dotProduct(north));
+			if (azimuth[istar][j][k] < 0.0)
+				azimuth[istar][j][k] += twopi;
+		}
 	}
 }
 
@@ -490,24 +427,13 @@ void PlanetSurface::calcIntegratedQuantities(double &dt) {
 	 */
 
 	for (int j = 0; j < nLongitude; j++) {
-#pragma omp parallel default(none) \
-	shared(j,longitude,latitude,hourAngle,flux,nLatitude)\
-	shared(noon,altitude,azimuth,time,obliquity,nStars) \
-	shared(fluxsol,eclipseFraction,darkness,integratedflux,dt) \
-		private(k,s,fluxtemp) \
-		reduction(max: fluxmax)
-		{
-#pragma omp for schedule(runtime) ordered
-			for (int k = 0; k < nLatitude; k++) {
+		for (int k = 0; k < nLatitude; k++) {
+			integratedflux[j][k] = integratedflux[j][k]
+					+ fluxtot[j][k] * dt;
 
-				integratedflux[j][k] = integratedflux[j][k]
-						+ fluxtot[j][k] * dt;
-
-				// If flux zero, add to darkness counter
-				if (fluxtot[j][k] < 1.0e-6) {
-
-					darkness[j][k] = darkness[j][k] + dt;
-				}
+			// If flux zero, add to darkness counter
+			if (fluxtot[j][k] < 1.0e-6) {
+				darkness[j][k] = darkness[j][k] + dt;
 			}
 		}
 	}

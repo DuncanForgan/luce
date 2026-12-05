@@ -74,6 +74,8 @@ void parFile::readFile(string &filename)
     
     // Convert any variables read in degrees to radians
     convertToRadians(intVariables["Number_Bodies"]);
+    surfaceFrameInclination = vectorDoubleVariables["Inclination"];
+    surfaceFrameAscendingNode = vectorDoubleVariables["LongAscend"];
     
     // Set up boolean variables
     initialiseAllBooleans();

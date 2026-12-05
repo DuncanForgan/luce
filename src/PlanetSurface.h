@@ -21,7 +21,7 @@ public:
 			Vector3D &vel, int &nstar, int &nlat, int &nlong, double &spin,
 			double &obliq);
 	PlanetSurface(string &namestring, double &m, double &rad, double semimaj,
-			double ecc, double inc, double trueAnom, double longascend,
+			double ecc, double inc, double meanAnom, double longascend,
 			double argper, double G, double totalMass, int &nstar, int &nlat, int &nlong, double &spin,
 			double &obliq);
     
@@ -63,8 +63,6 @@ public:
 
 	void findSurfaceLocation(double &longitude, double &latitude);
 	void findSurfaceLocation();
-	void calcLongitudeOfNoon(Body* &star, int &istar);
-
 	void calcFlux(int &istar, Body* &star, double &eclipseFraction, double &time, double &dt,
 	              System *system = 0, int observerIndex = -1);
 	void calcIntegratedQuantities(double &dt);
@@ -92,10 +90,14 @@ protected:
 
 	double Pspin;
 	double obliquity;
+	double winterSolstice;
+	double frameInclination;
+	double frameAscendingNode;
 	double fluxmax;
 	Body* hostBody;
 
-	double noon[nStarMax];
+	void rotateToInertial(Vector3D &vector);
+	void rotateToEquatorial(Vector3D &vector);
 
 	double longitude[nLongMax];
 	double latitude[nLatMax];

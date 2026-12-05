@@ -16,6 +16,10 @@ public:
         : PlanetSurface(name, mass, radius, position, velocity, sources, latitudes,
                         longitudes, spin, tilt) {}
     double total(int longitude, int latitude) { return fluxtot[longitude][latitude]; }
+    void frame(double inclination, double node) {
+        frameInclination = inclination;
+        frameAscendingNode = node;
+    }
 };
 
 static bool near(const char *label, double actual, double expected, double tolerance)
@@ -106,13 +110,20 @@ static bool surface_eclipse()
         double a = std::asin(solradToAU / ds), b = std::asin(blockerRadius * solradToAU / db);
         double separation = std::fabs(std::atan2(-y, 10 - x) - std::atan2(-y, 5 - x));
         visibility[j] = 1.0 - circleOverlap(a, b, separation) / (std::acos(-1.0) * a * a);
-        double flux = fluxsol * std::cos(longitude) / 100.0 * visibility[j];
+        double incidence = ((10 - x) * std::cos(longitude) - y * std::sin(longitude)) / ds;
+        double flux = fluxsol * incidence / (ds * ds) * visibility[j];
         ok = near("surface flux", surface->total(j, 2), flux, fluxsol * 1e-8) && ok;
     }
     if (std::fabs(visibility[0] - visibility[1]) < 0.01) {
         std::cerr << "surface visibility did not vary\n";
         ok = false;
     }
+    double originalFlux[2] = {surface->total(0, 2), surface->total(1, 2)};
+    surface->frame(0.0, pi / 2.0);
+    system.calc2DFlux(time, dt);
+    for (int j = 0; j < 2; ++j)
+        ok = near("rotated surface eclipse", surface->total(j + 6, 2),
+                  originalFlux[j], fluxsol * 1e-8) && ok;
     delete surface;
     return ok;
 }
